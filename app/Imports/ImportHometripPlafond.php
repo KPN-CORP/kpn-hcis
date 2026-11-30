@@ -149,4 +149,18 @@ class ImportHometripPlafond implements ToModel
 
         return $this->failedRows;
     }
+
+    private function checkEmployeeEligiblePeriod(Employee $employee, $period) {
+        $dateNow = date('Y-m-d');
+        $joiningDate = date_create($employee->date_of_joining);
+        $joiningDateMonthDay = $joiningDate->format('m-d');
+        $joiningDateEligibleYear = $joiningDate->format('Y') + 1;
+        $eligibleDateThisYear = $period . '-' . $joiningDateMonthDay;
+
+        if ($joiningDateEligibleYear <= $period && $dateNow >= $eligibleDateThisYear ) {
+            return true;
+        }
+
+        return false;
+    }
 }
