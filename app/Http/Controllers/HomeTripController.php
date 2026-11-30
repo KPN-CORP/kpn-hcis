@@ -1156,11 +1156,10 @@ class HomeTripController extends Controller
 
         foreach($employees as $employee) {
             $isValid = true;
-            $errorMessage = "";
+            $errorMessage = $this->validateEmployeeEligible($employee, $period);
 
-            if ($this->checkEmployeeEligiblePeriod($employee, $period)) {
+            if (!empty($errorMessage)) {
                 $isValid = false;
-                $errorMessage = "This employee is not eligible for hometrip at this period";
             }
 
             $rows[] = [
@@ -1413,18 +1412,29 @@ class HomeTripController extends Controller
         }
     }
 
-    private function checkEmployeeEligiblePeriod(Employee $employee, $period) {
+    private function validateEmployeeEligible(Employee $employee, $period) {
         $dateNow = date('Y-m-d');
         $joiningDate = date_create($employee->date_of_joining);
         $joiningDateMonthDay = $joiningDate->format('m-d');
         $joiningDateEligibleYear = $joiningDate->format('Y') + 1;
         $eligibleDateThisYear = $period . '-' . $joiningDateMonthDay;
 
-        if ($joiningDateEligibleYear <= $period && $dateNow >= $eligibleDateThisYear ) {
-            return true;
+        if (!in_array(strtolower($employee->employee_type), [
+            "permanent",
+            "contract"
+        ])) {
+            return "This employee type (" . $employee->employee_type . ") is not eligible for hometrip";
         }
 
-        return false;
+        if (empty($employee->homebase) || !$employee->homebase) {
+            return "The employee homebase is empty";
+        }
+
+        if ($joiningDateEligibleYear <= $period && $dateNow >= $eligibleDateThisYear ) {
+            return "";
+        }
+
+        return "This employee is not eligible for hometrip at this period";
     }
 
     private function specialCaseApproval($employee) {
