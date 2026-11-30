@@ -2,8 +2,6 @@
 namespace App\Http\Controllers;
 
 use App\Mail\HomeTripNotification;
-use App\Mail\TicketNotification;
-use App\Models\BusinessTrip;
 use App\Models\Company;
 use App\Models\Employee;
 use App\Models\HomeTrip;
@@ -11,18 +9,19 @@ use App\Models\Location;
 use App\Models\Tiket;
 use App\Models\TiketApproval;
 use App\Models\Designation;
-use Exception;
 use Illuminate\Http\Request;
 use App\Models\Dependents;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Mail;
-use App\Models\MasterBusinessUnit;
 use Illuminate\Support\Facades\Auth;
-use App\Http\Controllers\date_interval_create_from_string;
 use Illuminate\Support\Facades\Log;
 use App\Models\MatrixApproval;
 use App\Models\HomeTripPlanHistory;
+use Illuminate\Support\Facades\Validator;
+use App\Imports\ImportHometripPlafond;
+use Maatwebsite\Excel\Facades\Excel;
+use App\Exports\ImportHometripPlafondFailedExport;
 
 class HomeTripController extends Controller
 {
@@ -1288,10 +1287,60 @@ class HomeTripController extends Controller
     }
 
     public function homeTripPlafondImport(Request $req) {
-        return response()->json([
-            "status" => true,
-            "message" => "Plafond successfully imported"
-        ], 200);
+        $validator = Validator::make($req->all(), [
+            "file" => "required|mimes:xlsx,xls",
+            "attachment" => "nullable|mimes:pdf|max:3072",
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                "status" => false,
+                "message" => "Invalid file",
+                "errors" => $validator->errors(),
+            ], 400);
+        }
+
+        try {
+            $import = new ImportHometripPlafond();
+
+            Excel::import($import, $req->file("file"));
+
+            $failedRows = $import->afterImport();
+
+            $import->afterImport();
+
+            if (!empty($failedRows)) {
+                $filePath = "failed_imports/failed_import_hometrip_" . time() . ".xlsx";
+
+                Excel::store(new ImportHometripPlafondFailedExport($failedRows), $filePath, "public");
+
+                session()->put(
+                    "failed_import_path",
+                    asset("storage/" . $filePath),
+                );
+
+                return response()->json([
+                    "status" => true,
+                    "message" => "Transaction successfully added from Excel, but some of them failed."
+                ], 200);
+            } else {
+                return response()->json([
+                    "status" => true,
+                    "message" => "Transaction successfully added from Excel."
+                ], 200);
+            }
+        } catch (\App\Exceptions\ImportDataInvalidException $e) {
+            return response()->json([
+                "status" => false,
+                "message" => "Import error: " . $e->getMessage(),
+            ], 500);
+        } catch (\Exception $e) {
+            return response()->json([
+                "status" => false,
+                "message" => "An error occurred during import. Please check the file format.",
+                "error" => $e->getMessage()
+            ], 500);
+        }
     }
 
     private function specialCaseApproval($employee) {

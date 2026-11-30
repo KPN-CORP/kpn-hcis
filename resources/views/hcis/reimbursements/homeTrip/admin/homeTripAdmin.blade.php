@@ -709,9 +709,8 @@
     </script>
 
     <script>
-        document.addEventListener('DOMContentLoaded', function () {
+        document.addEventListener('DOMContentLoaded', function() {
             var modalElem = document.getElementById('hometrip-plafond-import');
-
             const fileInput = $('#hometrip-plafond-import-input-file');
             const submitButton = $('#hometrip-plafond-import-submit');
 
@@ -720,7 +719,7 @@
                 submitButton.prop('disabled', true).text("Submit");
             }
 
-            modalElem.addEventListener('show.bs.modal', function (event) {
+            modalElem.addEventListener('show.bs.modal', function(event) {
                 resetForm();
 
                 var button = event.relatedTarget;
@@ -729,15 +728,15 @@
                 document.getElementById("hometrip-plafond-import-input-admin-id").value = dataAdminID;
             });
 
-            modalElem.addEventListener('hidden.bs.modal', function () {
+            modalElem.addEventListener('hidden.bs.modal', function() {
                 resetForm();
             });
 
-            fileInput.on('change', function () {
+            fileInput.on('change', function() {
                 submitButton.prop('disabled', !this.files.length);
             });
 
-            $('#hometrip-plafond-import-form').on('submit', function (e) {
+            $('#hometrip-plafond-import-form').on('submit', function(e) {
                 e.preventDefault();
 
                 const form = $(this);
@@ -755,8 +754,7 @@
                     processData: false,
                     contentType: false,
                     dataType: 'json',
-
-                    success: function (response) {
+                    success: function(response) {
                         if (response.status) {
                             $('#hometrip-plafond-import').modal('hide');
 
@@ -776,15 +774,13 @@
                             });
                         }
                     },
-
-                    error: function (xhr) {
+                    error: function(xhr) {
                         let message = 'An error occurred while processing your request.';
 
                         if (xhr.responseJSON) {
                             if (xhr.responseJSON.message) {
                                 message = xhr.responseJSON.message;
                             }
-
                             if (xhr.responseJSON.errors) {
                                 message = Object.values(xhr.responseJSON.errors).flat().join('\n');
                             }
@@ -796,10 +792,10 @@
                             text: message
                         });
                     },
-
-                    complete: function () {
+                    complete: function() {
                         submitButton.prop('disabled', false).text('Submit');
                     }
+                });
             });
         });
     </script>
