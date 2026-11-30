@@ -717,7 +717,7 @@
 
             function resetForm() {
                 fileInput.val('');
-                submitButton.prop('disabled', true);
+                submitButton.prop('disabled', true).text("Submit");
             }
 
             modalElem.addEventListener('show.bs.modal', function (event) {
@@ -733,25 +733,28 @@
                 resetForm();
             });
 
+            fileInput.on('change', function () {
+                submitButton.prop('disabled', !this.files.length);
+            });
+
             $('#hometrip-plafond-import-form').on('submit', function (e) {
                 e.preventDefault();
 
                 const form = $(this);
                 const submitButton = $('#hometrip-plafond-import-submit');
-                const dataAdminID = $('#hometrip-plafond-import-input-admin-id').val();
-                const dataFile = $('#hometrip-plafond-import-input-file').val();
+                const formData = new FormData(this);
 
+                formData.append('_token', $('meta[name="csrf-token"]').attr('content'));
+                formData.set('actor_id', $('#hometrip-plafond-import-input-admin-id').val());
                 submitButton.prop('disabled', true).text('Processing...');
 
                 $.ajax({
                     url: form.attr('action'),
                     type: 'POST',
-                    data: {
-                        _token: $('meta[name="csrf-token"]').attr('content'),
-                        actor_id: dataAdminID,
-                        file: dataFile
-                    },
-                    dataType: 'multipart/form-data',
+                    data: formData,
+                    processData: false,
+                    contentType: false,
+                    dataType: 'json',
 
                     success: function (response) {
                         if (response.status) {
@@ -771,8 +774,6 @@
                                 title: 'Failed!',
                                 text: response.message || 'Failed to import plafond.'
                             });
-
-                            submitButton.prop('disabled', false).text('Submit');
                         }
                     },
 
@@ -799,7 +800,6 @@
                     complete: function () {
                         submitButton.prop('disabled', false).text('Submit');
                     }
-                });
             });
         });
     </script>
