@@ -1155,9 +1155,19 @@ class HomeTripController extends Controller
         $rows = [];
 
         foreach($employees as $employee) {
+            $isValid = true;
+            $errorMessage = "";
+
+            if ($this->checkEmployeeEligiblePeriod($employee, $period)) {
+                $isValid = false;
+                $errorMessage = "This employee is not eligible for hometrip at this period";
+            }
+
             $rows[] = [
                 "employee_id" => $employee->employee_id,
                 "employee_name" => $employee->fullname,
+                "is_valid" => $isValid,
+                "error_message" => $errorMessage
             ];
         }
 
@@ -1401,6 +1411,20 @@ class HomeTripController extends Controller
                 "error" => $e->getMessage()
             ], 500);
         }
+    }
+
+    private function checkEmployeeEligiblePeriod(Employee $employee, $period) {
+        $dateNow = date('Y-m-d');
+        $joiningDate = date_create($employee->date_of_joining);
+        $joiningDateMonthDay = $joiningDate->format('m-d');
+        $joiningDateEligibleYear = $joiningDate->format('Y') + 1;
+        $eligibleDateThisYear = $period . '-' . $joiningDateMonthDay;
+
+        if ($joiningDateEligibleYear <= $period && $dateNow >= $eligibleDateThisYear ) {
+            return true;
+        }
+
+        return false;
     }
 
     private function specialCaseApproval($employee) {

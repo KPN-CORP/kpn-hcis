@@ -56,6 +56,35 @@
             padding-right: 10px;
             box-shadow: inset 6px 0 0 #fff;
         }
+
+        .select2-employee-option {
+            display: flex;
+            flex-direction: column;
+            padding: 3px 0;
+            line-height: 1.4;
+        }
+
+        .select2-employee-name {
+            font-size: 14px;
+            font-weight: 500;
+            color: #212529;
+        }
+
+        .select2-employee-error {
+            font-size: 11px;
+            color: #dc3545;
+            white-space: normal;
+            line-height: 1.3;
+            margin-top: 3px;
+        }
+
+        .select2-container {
+            width: 100% !important;
+        }
+
+        .select2-dropdown {
+            z-index: 1060;
+        }
     </style>
 @endsection
 
@@ -409,6 +438,32 @@
                 submitButton.prop('disabled', true);
             }
 
+            employeeSelect.select2({
+                theme: "bootstrap-5",
+                width: "100%",
+                templateResult: function(data) {
+                    if (!data.id) {
+                        return data.text;
+                    }
+
+                    const option = data.element;
+
+                    const errorMessage = $(option).data('error');
+                    if (errorMessage) {
+                        return $(`
+                            <div>
+                                <div>${data.text}</div>
+                                <small style="color: #dc3545;">
+                                    ${errorMessage}
+                                </small>
+                            </div>
+                        `);
+                    }
+
+                    return data.text;
+                }
+            });
+
             modalElem.addEventListener('show.bs.modal', function (event) {
                 resetForm();
 
@@ -499,11 +554,19 @@
                         employeeSelect.append('<option value="">Select Employee...</option>');
 
                         $.each(response.data, function (index, item) {
-                            employeeSelect.append(`
-                                <option value="${item.employee_id}">
-                                    ${item.employee_name} (${item.employee_id})
-                                </option>
-                            `);
+                            if (!item.is_valid) {
+                                employeeSelect.append(`
+                                    <option value="${item.employee_id}" data-error="${item.error_message}" disabled>
+                                        ${item.employee_name} (${item.employee_id})
+                                    </option>
+                                `);
+                            } else {
+                                employeeSelect.append(`
+                                    <option value="${item.employee_id}">
+                                        ${item.employee_name} (${item.employee_id})
+                                    </option>
+                                `);
+                            }
                         });
 
                         employeeSelect.prop('disabled', false);
