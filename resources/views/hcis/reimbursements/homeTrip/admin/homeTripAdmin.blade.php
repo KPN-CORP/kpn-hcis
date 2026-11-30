@@ -142,6 +142,7 @@
                                         <th class="text-center">NIK</th>
                                         <th class="text-center">Employee ID</th>
                                         <th class="text-center">Name</th>
+                                        <th class="text-center">Homebase</th>
                                         <th class="text-center">Join Date</th>
                                         <th class="text-center">Family Count</th>
                                         <th class="text-center">Period</th>
@@ -158,6 +159,7 @@
                                                 <td class="text-center">{{ $ht_employees->ktp }}</td>
                                                 <td class="text-center">{{ $ht_employees->employee_id }}</td>
                                                 <td class="text-center">{{ $ht_employees->fullname }}</td>
+                                                <td class="text-center">{{ $ht_employees->homebase ?? "-" }}</td>
                                                 <td class="text-center">{{ $ht_employees->date_of_joining }}</td>
                                                 <td class="text-center">{{ $ht_employees->family_count }}</td>
                                                 <td class="text-center">{{ $ht_employees->latest_period }}</td>
