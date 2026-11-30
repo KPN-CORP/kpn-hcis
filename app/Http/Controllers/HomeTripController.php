@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\date_interval_create_from_string;
 use Illuminate\Support\Facades\Log;
 use App\Models\MatrixApproval;
+use App\Models\HomeTripPlanHistory;
 
 class HomeTripController extends Controller
 {
@@ -1055,6 +1056,235 @@ class HomeTripController extends Controller
             'fullname',
             'plafonds',
         ));
+    }
+
+    public function homeTripGetEligiblePeriods() {
+        $now = Carbon::now();
+        $lastYear = $now->year - 1;
+        $currentYear = $now->year;
+        $nextYear = $now->year + 1;
+
+        return response()->json([
+            "status" => true,
+            "message" => "Ok",
+            "data" => [
+                $lastYear,
+                $currentYear,
+                $nextYear
+            ]
+        ], 200);
+    }
+
+    public function homeTripGetEligibleEmployees($period) {
+        $userRole = auth()->user()->roles->first();
+        $roleRestriction = json_decode($userRole->restriction, true);
+        $restrictedWorkAreas = $roleRestriction['work_area_code'] ?? [];
+        $restrictedGroupCompanies = $roleRestriction['group_company'] ?? [];
+
+        $employeeQuery = Employee::whereNull("deleted_at")->orderBy("fullname", "asc");
+
+        if (!empty($restrictedWorkAreas)) {
+            $employeeQuery = $employeeQuery->whereIn("work_area_code", $restrictedWorkAreas);
+        }
+
+        if (!empty($restrictedGroupCompanies)) {
+            $employeeQuery = $employeeQuery->whereIn("group_company", $restrictedGroupCompanies);
+        }
+
+        $employees = $employeeQuery->get();
+
+        $rows = [];
+
+        foreach($employees as $employee) {
+            $rows[] = [
+                "employee_id" => $employee->employee_id,
+                "employee_name" => $employee->fullname,
+            ];
+        }
+
+        return response()->json([
+            "status" => true,
+            "message" => "Ok",
+            "data" => $rows
+        ], 200);
+    }
+
+    public function homeTripPlafondAdd(Request $req) {
+        $now = Carbon::now();
+        $currentYear = $now->year;
+        $formattedCurrentDate = $now->format('Y-m-d');
+        $actorID = $req->actor_id ?: null;
+        $employeeID = $req->employee_id ?: null;
+        $period = $req->period ?: $currentYear;
+        $quota = $req->quota ?: 0;
+
+        if (!$actorID) {
+            return response()->json([
+                "status" => false,
+                "message" => "Actor ID can't be empty!"
+            ], 400);
+        }
+        if (!$employeeID) {
+            return response()->json([
+                "status" => false,
+                "message" => "Employee ID can't be empty!"
+            ], 400);
+        }
+
+        $actor = Employee::where("id", $actorID)->first();
+        if (!$actor) {
+            return response()->json([
+                "status" => false,
+                "message" => "Actor not found!"
+            ], 422);
+        }
+
+        $employee = Employee::where("employee_id", $employeeID)->first();
+        if (!$employee) {
+            return response()->json([
+                "status" => false,
+                "message" => "Employee not found!"
+            ], 422);
+        }
+
+        $existingHomeTripPlan = HomeTrip::where('employee_id', $employee->employee_id)
+            ->where('period', $period)
+            ->where('relation_type', 'Employee')
+            ->whereNull("deleted_at")
+            ->first();
+        if ($existingHomeTripPlan) {
+            return response()->json([
+                "status" => false,
+                "message" => "Hometrip plafond for this period (" . $period . ") already exist!"
+            ], 422);
+        }
+
+        $hometripPlanID = Str::uuid();
+
+        HomeTrip::create([
+            'id ' => $hometripPlanID,
+            'employee_id' => $employee->employee_id,
+            'name' => $employee->fullname,
+            'relation_type' => 'Employee',
+            'quota' => $quota,
+            'last_generate' => $formattedCurrentDate,
+            'period' => $period,
+            'created_by' => $actorID
+        ]);
+
+        HomeTripPlanHistory::create([
+            'uuid' => Str::uuid(),
+            'ht_plan_id' => $hometripPlanID,
+            'employee_id_before' => $employee->employee_id,
+            'employee_id_after' => $employee->employee_id,
+            'name_before' => $employee->fullname,
+            'name_after' => $employee->fullname,
+            'relation_type_before' => 'Employee',
+            'relation_type_after' => 'Employee',
+            'quota_before' => $quota,
+            'quota_after' => $quota,
+            'period_before' => $period,
+            'period_after' => $period,
+            'last_generate_before' => $formattedCurrentDate,
+            'last_generate_after' => $formattedCurrentDate,
+            'created_by' => $actorID,
+        ]);
+
+        return response()->json([
+            "status" => true,
+            "message" => "Plafond successfully added"
+        ], 200);
+    }
+
+    public function homeTripPlafondUpdate(Request $req) {
+        $now = Carbon::now();
+        $currentYear = $now->year;
+        $actorID = $req->actor_id ?: null;
+        $employeeID = $req->employee_id ?: null;
+        $period = $req->period ?: $currentYear;
+        $quota = $req->quota ?: 0;
+
+        if (!$actorID) {
+            return response()->json([
+                "status" => false,
+                "message" => "Admin ID can't be empty!"
+            ], 400);
+        }
+        if (!$employeeID) {
+            return response()->json([
+                "status" => false,
+                "message" => "Employee ID can't be empty!"
+            ], 400);
+        }
+
+        $actor = Employee::where("id", $actorID)->first();
+        if (!$actor) {
+            return response()->json([
+                "status" => false,
+                "message" => "Admin not found!"
+            ], 422);
+        }
+
+        $employee = Employee::where("employee_id", $employeeID)->first();
+        if (!$employee) {
+            return response()->json([
+                "status" => false,
+                "message" => "Employee not found!"
+            ], 422);
+        }
+
+        $existingHomeTripPlan = HomeTrip::where('employee_id', $employee->employee_id)
+            ->where("period", $period)
+            ->where('relation_type', 'Employee')
+            ->whereNull("deleted_at")
+            ->first();
+        if (!$existingHomeTripPlan) {
+            return response()->json([
+                "status" => false,
+                "message" => "Hometrip plafond doesn't exist!"
+            ], 422);
+        }
+
+        if ($existingHomeTripPlan->employee_id != $employee->employee_id) {
+            return response()->json([
+                "status" => false,
+                "message" => "Hometrip employee doesn't match!"
+            ], 422);
+        }
+
+        $employeeIDBefore = $existingHomeTripPlan->employee_id;
+        $nameBefore = $existingHomeTripPlan->name;
+        $relationTypeBefore = $existingHomeTripPlan->relation_type;
+        $quotaBefore = $existingHomeTripPlan->quota;
+        $periodBefore = $existingHomeTripPlan->period;
+        $lastGenerateBefore = $existingHomeTripPlan->last_generate;
+
+        $existingHomeTripPlan->quota = $quota;
+
+        $existingHomeTripPlan->save();
+
+        HomeTripPlanHistory::create([
+            'uuid' => Str::uuid(),
+            'ht_plan_id' => $existingHomeTripPlan->id,
+            'employee_id_before' => $employeeIDBefore,
+            'employee_id_after' => $existingHomeTripPlan->employee_id,
+            'name_before' => $nameBefore,
+            'name_after' => $existingHomeTripPlan->name,
+            'relation_type_before' => $relationTypeBefore,
+            'relation_type_after' => $existingHomeTripPlan->relation_type,
+            'quota_before' => $quotaBefore,
+            'quota_after' => $existingHomeTripPlan->quota,
+            'period_before' => $periodBefore,
+            'period_after' => $existingHomeTripPlan->period,
+            'last_generate_before' => $lastGenerateBefore,
+            'last_generate_after' => $existingHomeTripPlan->last_generate,
+            'created_by' => $actorID,
+        ]);
+
+        return response()->json([
+            "status" => true,
+            "message" => "Plafond successfully adjusted"
+        ], 200);
     }
 
     private function specialCaseApproval($employee) {
