@@ -1058,22 +1058,54 @@ class HomeTripController extends Controller
         ));
     }
 
-    public function homeTripGetEligiblePeriods(Request $req) {
+    public function homeTripGetEligiblePeriods() {
+        $now = Carbon::now();
+        $lastYear = $now->year - 1;
+        $currentYear = $now->year;
+        $nextYear = $now->year + 1;
+
         return response()->json([
             "status" => true,
             "message" => "Ok",
             "data" => [
-                "2025",
-                "2026"
+                $lastYear,
+                $currentYear,
+                $nextYear
             ]
         ], 200);
     }
 
-    public function homeTripGetEligibleEmployees(Request $req) {
+    public function homeTripGetEligibleEmployees($period) {
+        $userRole = auth()->user()->roles->first();
+        $roleRestriction = json_decode($userRole->restriction, true);
+        $restrictedWorkAreas = $roleRestriction['work_area_code'] ?? [];
+        $restrictedGroupCompanies = $roleRestriction['group_company'] ?? [];
+
+        $employeeQuery = Employee::whereNull("deleted_at")->orderBy("fullname", "asc");
+
+        if (!empty($restrictedWorkAreas)) {
+            $employeeQuery = $employeeQuery->whereIn("work_area_code", $restrictedWorkAreas);
+        }
+
+        if (!empty($restrictedGroupCompanies)) {
+            $employeeQuery = $employeeQuery->whereIn("group_company", $restrictedGroupCompanies);
+        }
+
+        $employees = $employeeQuery->get();
+
+        $rows = [];
+
+        foreach($employees as $employee) {
+            $rows[] = [
+                "employee_id" => $employee->employee_id,
+                "employee_name" => $employee->fullname,
+            ];
+        }
+
         return response()->json([
             "status" => true,
             "message" => "Ok",
-            "data" => []
+            "data" => $rows
         ], 200);
     }
 

@@ -198,13 +198,13 @@
                         <input type="hidden" id="hometrip-plafond-add-input-admin-id" name="admin_id" value="{{ auth()->user()->employee->id }}">
                         <div class="col-md-12 mb-3">
                             <label class="form-label">Period</label>
-                            <select id="hometrip-plafond-add-input-period" name="period" class="form-select" required>
+                            <select id="hometrip-plafond-add-input-period" name="period" class="form-select select2" required>
                                 <option value="">Select period...</option>
                             </select>
                         </div>
                         <div class="col-md-12 mb-3">
                             <label class="form-label">Employee</label>
-                            <select id="hometrip-plafond-add-input-employee-id" name="employee_id" class="form-select" disabled required>
+                            <select id="hometrip-plafond-add-input-employee-id" name="employee_id" class="form-select select2" disabled required>
                                 <option value="">Select employee...</option>
                             </select>
                         </div>
@@ -369,9 +369,6 @@
             const quotaInput = $('#hometrip-plafond-add-input-quota');
             const submitButton = $('#hometrip-plafond-add-submit');
 
-            const eligibleEmployeeUrl = "{{ route('home-trip.admin.get-eligible-employees') }}";
-            const eligiblePeriodUrl = "{{ route('home-trip.admin.get-eligible-periods') }}";
-
             function resetForm() {
                 periodSelect.html('<option value="">Select Period...</option>').prop('disabled', true);
                 employeeSelect.html('<option value="">Select Employee...</option>').prop('disabled', true);
@@ -382,13 +379,15 @@
             modalElem.addEventListener('show.bs.modal', function (event) {
                 resetForm();
 
+                periodSelect.html('<option value="">Loading Period...</option>').prop('disabled', true);
+
                 var button = event.relatedTarget;
                 var dataAdminID = button.getAttribute('data-admin-id');
 
                 document.getElementById("hometrip-plafond-add-input-admin-id").value = dataAdminID;
 
                 $.ajax({
-                    url: eligiblePeriodUrl,
+                    url: "{{ route('home-trip.admin.get-eligible-periods') }}",
                     type: 'GET',
                     dataType: 'json',
 
@@ -432,12 +431,88 @@
                 });
             });
 
+            periodSelect.on('change', function () {
+                const periodVal = $(this).val();
+
+                employeeSelect.html('<option value="">Loading Employee...</option>').prop('disabled', true);
+                quotaInput.val('').prop('disabled', true);
+                submitButton.prop('disabled', true);
+
+                if (!periodVal) {
+                    employeeSelect.html('<option value="">Select Employee...</option>');
+                    return;
+                }
+
+                $.ajax({
+                    url: "{{ route('home-trip.admin.get-eligible-employees', ['period' => ':period']) }}".replace(':period', encodeURIComponent(periodVal)),
+                    type: 'GET',
+                    dataType: 'json',
+
+                    success: function (response) {
+                        employeeSelect.empty();
+
+                        if (!response.status || !response.data || response.data.length === 0) {
+                            employeeSelect.html('<option value="">No Employee available</option>');
+
+                            Swal.fire({
+                                icon: 'warning',
+                                title: 'No Eligible Employee',
+                                text: 'Cannot add plafond because there are no eligible employees available for this period.'
+                            });
+
+                            return;
+                        }
+
+                        employeeSelect.append('<option value="">Select Employee...</option>');
+
+                        $.each(response.data, function (index, item) {
+                            employeeSelect.append(`
+                                <option value="${item.employee_id}">
+                                    ${item.employee_name} (${item.employee_id})
+                                </option>
+                            `);
+                        });
+
+                        employeeSelect.prop('disabled', false);
+                    },
+
+                    error: function () {
+                        employeeSelect.html('<option value="">Failed to load employee</option>');
+
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'Failed to retrieve employee list.'
+                        });
+                    }
+                });
+            });
+
+            employeeSelect.on('change', function () {
+                const employeeVal = $(this).val();
+
+                if (employeeVal) {
+                    quotaInput.prop('disabled', false);
+                    submitButton.prop('disabled', false);
+                } else {
+                    quotaInput.val('').prop('disabled', true);
+                    submitButton.prop('disabled', true);
+                }
+            });
+
+            modalElem.addEventListener('hidden.bs.modal', function () {
+                resetForm();
+            });
+
             $('#hometrip-plafond-add-form').on('submit', function (e) {
                 e.preventDefault();
 
                 const form = $(this);
                 const submitButton = $('#hometrip-plafond-add-submit');
                 const dataAdminID = $('#hometrip-plafond-add-input-admin-id').val();
+                const dataEmployeeID = $('#hometrip-plafond-add-input-employee-id').val();
+                const dataPeriod = $('#hometrip-plafond-add-input-period').val();
+                const dataQuota = $('#hometrip-plafond-add-input-quota').val();
 
                 submitButton.prop('disabled', true).text('Processing...');
 
@@ -463,7 +538,7 @@
                                 text: response.message || 'Plafond successfully added.',
                                 confirmButtonText: 'OK'
                             }).then(() => {
-                                //
+                                window.location.reload();
                             });
                         } else {
                             Swal.fire({
