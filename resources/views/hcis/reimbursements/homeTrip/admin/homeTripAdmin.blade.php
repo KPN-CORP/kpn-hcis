@@ -74,6 +74,11 @@
                     </div>
                     <a href="{{ route('reimbursements') }}" class="mb-2 mt-2 me-4 page-title"><i class="ri-arrow-left-circle-line"></i></a>
                     <a href="{{ route('ticket.admin', ['tkt_type' => 'Cuti']) }}" class="mb-2 mt-2 btn btn-primary"> <i class="bi bi-file-earmark-post"></i> Report  </a>
+                    <button id="hometrip-import-plafond-button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#hometrip-plafond-import" type="button" title="Import Plafond"
+                        data-admin-id="{{ auth()->user()->employee->id }}"
+                    >
+                        <i class="bi bi-file-earmark-spreadsheet-fill"></i> Import Plafond
+                    </button>
                     <button id="hometrip-add-plafond-button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#hometrip-plafond-add" type="button" title="Add Plafond"
                         data-admin-id="{{ auth()->user()->employee->id }}"
                     >
@@ -182,6 +187,32 @@
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="hometrip-plafond-import" tabindex="-1" aria-labelledby="hometrip-plafond-import-title" aria-hidden="true">
+        <div class="modal-dialog">
+            <form id="hometrip-plafond-import-form" method="POST" action="{{ route('home-trip.admin.import-plafond') }}">
+                @csrf
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="hometrip-plafond-import-title">Import Plafond</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" id="hometrip-plafond-import-input-admin-id" name="admin_id" value="{{ auth()->user()->employee->id }}">
+                        <div class="col-md-12 mb-2">
+                            <label class="form-label" for="file">Import File</label>
+                            <input id="hometrip-plafond-import-input-file" type="file" name="file" class="form-control" accept=".xlsx,.xls" required>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <a href="{{ route('home-trip.admin.import-plafond-template') }}" class="btn btn-primary">Download Template</a>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button id="hometrip-plafond-import-submit" type="submit" class="btn btn-primary" disabled>Submit</button>
+                    </div>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -643,6 +674,102 @@
                                 icon: 'error',
                                 title: 'Failed!',
                                 text: response.message || 'Failed to adjust plafond.'
+                            });
+
+                            submitButton.prop('disabled', false).text('Submit');
+                        }
+                    },
+
+                    error: function (xhr) {
+                        let message = 'An error occurred while processing your request.';
+
+                        if (xhr.responseJSON) {
+                            if (xhr.responseJSON.message) {
+                                message = xhr.responseJSON.message;
+                            }
+
+                            if (xhr.responseJSON.errors) {
+                                message = Object.values(xhr.responseJSON.errors).flat().join('\n');
+                            }
+                        }
+
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error!',
+                            text: message
+                        });
+                    },
+
+                    complete: function () {
+                        submitButton.prop('disabled', false).text('Submit');
+                    }
+                });
+            });
+        });
+    </script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var modalElem = document.getElementById('hometrip-plafond-import');
+
+            const fileInput = $('#hometrip-plafond-import-input-file');
+            const submitButton = $('#hometrip-plafond-import-submit');
+
+            function resetForm() {
+                fileInput.val('');
+                submitButton.prop('disabled', true);
+            }
+
+            modalElem.addEventListener('show.bs.modal', function (event) {
+                resetForm();
+
+                var button = event.relatedTarget;
+                var dataAdminID = button.getAttribute('data-admin-id');
+
+                document.getElementById("hometrip-plafond-import-input-admin-id").value = dataAdminID;
+            });
+
+            modalElem.addEventListener('hidden.bs.modal', function () {
+                resetForm();
+            });
+
+            $('#hometrip-plafond-import-form').on('submit', function (e) {
+                e.preventDefault();
+
+                const form = $(this);
+                const submitButton = $('#hometrip-plafond-import-submit');
+                const dataAdminID = $('#hometrip-plafond-import-input-admin-id').val();
+                const dataFile = $('#hometrip-plafond-import-input-file').val();
+
+                submitButton.prop('disabled', true).text('Processing...');
+
+                $.ajax({
+                    url: form.attr('action'),
+                    type: 'POST',
+                    data: {
+                        _token: $('meta[name="csrf-token"]').attr('content'),
+                        actor_id: dataAdminID,
+                        file: dataFile
+                    },
+                    dataType: 'multipart/form-data',
+
+                    success: function (response) {
+                        if (response.status) {
+                            $('#hometrip-plafond-import').modal('hide');
+
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Success!',
+                                text: response.message || 'Plafond successfully imported.',
+                                confirmButtonText: 'OK'
+                            }).then(() => {
+                                window.location.reload();
+                            });
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Failed!',
+                                text: response.message || 'Failed to import plafond.'
                             });
 
                             submitButton.prop('disabled', false).text('Submit');

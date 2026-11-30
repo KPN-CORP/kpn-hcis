@@ -1287,6 +1287,13 @@ class HomeTripController extends Controller
         ], 200);
     }
 
+    public function homeTripPlafondImport(Request $req) {
+        return response()->json([
+            "status" => true,
+            "message" => "Plafond successfully imported"
+        ], 200);
+    }
+
     private function specialCaseApproval($employee) {
         if (!$employee) {
             return false;

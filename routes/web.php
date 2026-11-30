@@ -1173,6 +1173,15 @@ Route::middleware("auth")->group(function () {
         HomeTripController::class,
         "homeTripPlafondUpdate",
     ])->name("home-trip.admin.update-plafond");
+    Route::post("/home-trip/admin/import-plafond", [
+        HomeTripController::class,
+        "homeTripPlafondImport",
+    ])->name("home-trip.admin.import-plafond");
+    Route::get("/home-trip/admin/import-plafond-template", function () {
+        return response()->download(
+            Storage::path("public/uploads/template_import_hometrip_plafond.xlsx"),
+        );
+    })->name("home-trip.admin.import-plafond-template");
     // });
 
     //Home Trip
