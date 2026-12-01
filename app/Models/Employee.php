@@ -64,7 +64,8 @@ class Employee extends Model
         'cost_center',
         'cost_center_code',
         'bank_account_name_payroll',
-        'wrong_cost_center_email_sent_date'
+        'wrong_cost_center_email_sent_date',
+        'is_eligible_for_hometrip'
     ];
 
     protected $keyType = 'string';
