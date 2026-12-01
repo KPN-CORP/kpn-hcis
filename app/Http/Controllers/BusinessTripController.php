@@ -7570,7 +7570,11 @@ class BusinessTripController extends Controller
         }
 
         if (!empty($permissionCompanies)) {
-            $query->whereIn("bb_perusahaan", $permissionCompanies);
+            $query->whereHas("employee", function ($query) use (
+                $permissionCompanies,
+            ) {
+                $query->whereIn("contribution_level_code", $permissionCompanies);
+            });
         }
 
         if (!empty($permissionGroupCompanies)) {
@@ -7708,7 +7712,11 @@ class BusinessTripController extends Controller
         }
 
         if (!empty($permissionCompanies)) {
-            $query->whereIn("bb_perusahaan", $permissionCompanies);
+            $query->whereHas("employee", function ($query) use (
+                $permissionCompanies,
+            ) {
+                $query->whereIn("contribution_level_code", $permissionCompanies);
+            });
         }
 
         if (!empty($permissionGroupCompanies)) {
