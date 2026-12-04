@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\date_interval_create_from_string;
 use Illuminate\Support\Facades\Log;
 use App\Models\MatrixApproval;
+use App\Models\TransportHub;
 
 class HomeTripController extends Controller
 {
@@ -257,6 +258,18 @@ class HomeTripController extends Controller
             ->where('relation_type', '=', 'employee')
             ->first();
 
+        $transportHubs = TransportHub::where("is_active", true);
+
+        if (in_array(strtolower($employee_data->group_company), [
+            "downstream",
+            "plantations",
+            "kpn plantations"
+        ])) {
+            $transportHubs = $transportHubs->where("group_company", "Downstream");
+        }
+
+        $transportHubs = $transportHubs->pluck("name");
+
         return view('hcis.reimbursements.homeTrip.form.formHt', [
             'link' => $link,
             'parentLink' => $parentLink,
@@ -268,6 +281,7 @@ class HomeTripController extends Controller
             'employee_data' => $employee_data,
             'employees' => $employees,
             'employee_name' => $employee_name,
+            "transport_hubs" => $transportHubs,
         ]);
     }
 
@@ -371,6 +385,15 @@ class HomeTripController extends Controller
             $tiket->jns_dinas_tkt = 'Cuti';
             $tiket->tkt_only = 'Y';
             $tiket->no_sppd = '-';
+
+            if (!empty($request->others_dari_tkt[$key])) {
+                $tiket->dari_tkt = $request->others_dari_tkt[$key];
+            }
+
+            if (!empty($request->others_ke_tkt[$key])) {
+                $tiket->ke_tkt = $request->others_ke_tkt[$key];
+            }
+
             $tiket->save();
 
             $noTktList[] = $tiket->no_tkt;
@@ -492,6 +515,19 @@ class HomeTripController extends Controller
                 'more_tkt' => ($index < $ticketCount - 1) ? 'Ya' : 'Tidak'
             ];
         }
+
+        $transportHubs = TransportHub::where("is_active", true);
+
+        if (in_array(strtolower($employee_data->group_company), [
+            "downstream",
+            "plantations",
+            "kpn plantations"
+        ])) {
+            $transportHubs = $transportHubs->where("group_company", "Downstream");
+        }
+
+        $transportHubs = $transportHubs->pluck("name");
+
         // dd($AllMembers);
         return view('hcis.reimbursements.homeTrip.form.editFormHt', [
             'link' => $link,
@@ -507,7 +543,7 @@ class HomeTripController extends Controller
             'transactions' => $transactions,
             'ticketData' => $ticketData,
             'ticket' => $ticket,
-
+            "transport_hubs" =>$transportHubs
         ]);
     }
 
@@ -641,6 +677,14 @@ class HomeTripController extends Controller
                     'tkt_only' => 'Y',
                     'no_sppd' => '-',
                 ];
+
+                if (!empty($request->others_dari_tkt[$key])) {
+                    $ticketData['dari_tkt'] = $request->others_dari_tkt[$key];
+                }
+
+                if (!empty($request->others_ke_tkt[$key])) {
+                    $ticketData['ke_tkt'] = $request->others_ke_tkt[$key];
+                }
 
                 if (isset($existingTickets[$selectedName])) {
                     $existingTicket = $existingTickets[$selectedName];
