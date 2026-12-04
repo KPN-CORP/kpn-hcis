@@ -385,6 +385,15 @@ class HomeTripController extends Controller
             $tiket->jns_dinas_tkt = 'Cuti';
             $tiket->tkt_only = 'Y';
             $tiket->no_sppd = '-';
+
+            if (!empty($request->others_dari_tkt[$key])) {
+                $tiket->dari_tkt = $request->others_dari_tkt[$key];
+            }
+
+            if (!empty($request->others_ke_tkt[$key])) {
+                $tiket->ke_tkt = $request->others_ke_tkt[$key];
+            }
+
             $tiket->save();
 
             $noTktList[] = $tiket->no_tkt;
@@ -668,6 +677,14 @@ class HomeTripController extends Controller
                     'tkt_only' => 'Y',
                     'no_sppd' => '-',
                 ];
+
+                if (!empty($request->others_dari_tkt[$key])) {
+                    $ticketData['dari_tkt'] = $request->others_dari_tkt[$key];
+                }
+
+                if (!empty($request->others_ke_tkt[$key])) {
+                    $ticketData['ke_tkt'] = $request->others_ke_tkt[$key];
+                }
 
                 if (isset($existingTickets[$selectedName])) {
                     $existingTicket = $existingTickets[$selectedName];
