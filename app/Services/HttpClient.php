@@ -84,7 +84,7 @@ class HttpClient {
         return [
             'status' => false,
             'http_status' => $status,
-            'data' => null,
+            'data' => $body ?? [],
             'error' => $body ?? $response->body(),
         ];
     }

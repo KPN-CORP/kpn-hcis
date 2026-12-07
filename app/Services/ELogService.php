@@ -263,7 +263,19 @@ class ELogService {
         $httpRes = $httpClient->postJSON($this->apiBaseUrl . "/log-firstreceipt", $payload->toUpperCaseArray(), [
             "Authorization" => "Bearer " . $accessToken
         ]);
+
+        $resData = ELogInsertFirstReceiptResponseDTO::fromArray($httpRes["data"] ?? []);
+
         if (!$httpRes["status"]) {
+            $isErrorWrongCostCenter = str_contains(
+                strtolower($resData->message ?? ''),
+                'cost center'
+            );
+
+            if ($isErrorWrongCostCenter) {
+                WrongCostCenterNotificationJob::dispatch($employeeID);
+            }
+
             return [
                 'status' => false,
                 'message'  => "failed",
@@ -272,7 +284,6 @@ class ELogService {
             ];
         }
 
-        $resData = ELogInsertFirstReceiptResponseDTO::fromArray($httpRes["data"] ?? []);
         if (!$resData || $resData->status != "success") {
             $isErrorWrongCostCenter = str_contains(
                 strtolower($resData->message ?? ''),
