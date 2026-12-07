@@ -2,7 +2,6 @@
 
 namespace App\Mail;
 
-use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
@@ -10,7 +9,7 @@ use Illuminate\Queue\SerializesModels;
 
 class WrongCostCenterNotificationEmail extends Mailable
 {
-    use Queueable, SerializesModels;
+    use SerializesModels;
 
     public $employee;
     public $logoBase64;
@@ -19,8 +18,6 @@ class WrongCostCenterNotificationEmail extends Mailable
     {
         $this->employee = $employee;
         $this->logoBase64 = $logoBase64;
-
-        $this->onQueue(config('queue.hcis_queue'));
     }
 
     public function build()
