@@ -11,6 +11,7 @@
                   <th>From/To</th>
                   <th>Total Tickets</th>
                   <th>Ticket Type</th>
+                  <th>Period</th>
                   <th>Details</th>
                   <th data-priority="1">Status</th>
                   <th data-priority="2">Action</th>
@@ -28,6 +29,7 @@
                       <td style="text-align: left">
                           {{ $ticketCounts[$item->no_tkt]['total'] ?? 1 }} Tickets</td>
                       <td class="text-left">{{ $item->type_tkt }}</td>
+                      <td class="text-left">{{ $item->period_range }}</td>
                       <td class="text-info">
                           <a class="text-info btn-detail" data-toggle="modal" data-target="#detailModal"
                               style="cursor: pointer"
@@ -46,6 +48,7 @@
                                           'Information' => $ticket->ket_tkt ?? 'No Data',
                                           'Purposes' => $ticket->jns_dinas_tkt,
                                           'Ticket Type' => $ticket->type_tkt,
+                                          'Period' => $ticket->period_range ?? '-',
                                           'Departure Date' => date('d-M-Y', strtotime($ticket->tgl_brkt_tkt)),
                                           'Time' => !empty($ticket->jam_brkt_tkt) ? date('H:i', strtotime($ticket->jam_brkt_tkt)) : 'No Data',
                                           'Return Date' => isset($ticket->tgl_plg_tkt) ? date('d-M-Y', strtotime($ticket->tgl_plg_tkt)) : 'No Data',

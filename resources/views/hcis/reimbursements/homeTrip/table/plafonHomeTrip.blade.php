@@ -20,7 +20,7 @@
                         {{-- Merge Period cells for the same year --}}
                         @if ($index === 0)
                             <td rowspan="{{ count($items) }}" class="align-middle text-center">
-                                {{ $year }}
+                                {{ $item->period_range }}
                             </td>
                         @endif
                         <td>{{ $item->name }}</td>
