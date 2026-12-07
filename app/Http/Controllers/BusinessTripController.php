@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Exports\BusinessTripMultipleExport;
+use App\Exports\BusinessTripExport;
 use App\Exports\UsersExport;
 use App\Models\BTApproval;
 use App\Models\BusinessTrip;
@@ -7448,10 +7448,6 @@ class BusinessTripController extends Controller
         // Initialize query builders
         $query = BusinessTrip::query();
         $queryCA = CATransaction::query();
-        $queryHotel = Hotel::query();
-        $queryMess = Mess::query();
-        $queryTicket = Tiket::query();
-        $queryTaxi = Taksi::query();
 
         // Apply filters if both dates are present
         if ($startDate && $endDate) {
@@ -7477,16 +7473,11 @@ class BusinessTripController extends Controller
         $noSppds = $businessTrips->pluck("no_sppd")->unique();
 
         // Fetch CA data where no_sppd matches the filtered BusinessTrip records
-        $caData = $queryCA->whereIn("no_sppd", $noSppds)->orderBy("no_sppd", "desc")->get();
-
-        $hotelData = $queryHotel->whereIn("no_sppd", $noSppds)->orderBy("no_sppd", "desc")->get();
-        $messData = $queryMess->whereIn("no_sppd", $noSppds)->orderBy("no_sppd", "desc")->get();
-        $ticketData = $queryTicket->whereIn("no_sppd", $noSppds)->orderBy("no_sppd", "desc")->get();
-        $taxiData = $queryTaxi->whereIn("no_sppd", $noSppds)->orderBy("no_sppd", "desc")->get();
+        $caData = $queryCA->whereIn("no_sppd", $noSppds)->get();
 
         // Pass the filtered data to the export class
         return Excel::download(
-            new BusinessTripMultipleExport($businessTrips, $caData, null, $hotelData, $messData, $ticketData, $taxiData),
+            new BusinessTripExport($businessTrips, $caData),
             "Data_Perjalanan_Dinas.xlsx",
         );
     }
@@ -8687,10 +8678,6 @@ class BusinessTripController extends Controller
         $query = BusinessTrip::query();
         $queryCA = CATransaction::query();
         $queryBtApproval = BTApproval::query();
-        $queryHotel = Hotel::query();
-        $queryMess = Mess::query();
-        $queryTicket = Tiket::query();
-        $queryTaxi = Taksi::query();
 
         $permissionCompanies = $this->permissionCompanies;
         $permissionGroupCompanies = $this->permissionGroupCompanies;
@@ -8728,17 +8715,12 @@ class BusinessTripController extends Controller
         $idBt = $businessTrips->pluck("id")->unique();
 
         // Fetch CA data where no_sppd matches the filtered BusinessTrip records
-        $caData = $queryCA->whereIn("no_sppd", $noSppds)->orderBy("no_sppd", "desc")->get();
+        $caData = $queryCA->whereIn("no_sppd", $noSppds)->get();
         $btApprovalData = $queryBtApproval->whereIn("bt_id", $idBt)->get();
-
-        $hotelData = $queryHotel->whereIn("no_sppd", $noSppds)->orderBy("no_sppd", "desc")->get();
-        $messData = $queryMess->whereIn("no_sppd", $noSppds)->orderBy("no_sppd", "desc")->get();
-        $ticketData = $queryTicket->whereIn("no_sppd", $noSppds)->orderBy("no_sppd", "desc")->get();
-        $taxiData = $queryTaxi->whereIn("no_sppd", $noSppds)->orderBy("no_sppd", "desc")->get();
 
         // Pass the filtered data to the export class
         return Excel::download(
-            new BusinessTripMultipleExport($businessTrips, $caData, $btApprovalData, $hotelData, $messData, $ticketData, $taxiData),
+            new BusinessTripExport($businessTrips, $caData, $btApprovalData),
             "Data_Perjalanan_Dinas.xlsx",
         );
     }
