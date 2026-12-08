@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use App\Models\ApprovalLayer; 
+use App\Models\ApprovalLayer;
 use App\Models\ApprovalRequest;
 use App\Models\Approval;
 use App\Models\User;
@@ -34,7 +34,7 @@ class LayerController extends Controller
         if(!is_null($roles)){
             $restrictionData = json_decode($roles->first()->restriction, true);
         }
-        
+
         $permissionGroupCompanies = $restrictionData['group_company'] ?? [];
         $permissionCompanies = $restrictionData['contribution_level_code'] ?? [];
         $permissionLocations = $restrictionData['work_area_code'] ?? [];
@@ -53,7 +53,7 @@ class LayerController extends Controller
                 $criteria[$key] = (array) $value;
             }
         }
-        
+
         $approvalLayers = DB::table('approval_layers as al')
         ->select('al.employee_id', 'emp.fullname', 'emp.job_level', 'emp.contribution_level_code', 'emp.group_company', 'emp.office_area')
         ->selectRaw("GROUP_CONCAT(al.layer ORDER BY al.layer ASC SEPARATOR '|') AS layers")
@@ -124,7 +124,7 @@ class LayerController extends Controller
                     'approver_id' => $approverId,
                     'layer' => $layer,
                     'updated_by' => $userId
-                ]);    
+                ]);
 
                 if($layer===1){
                     $cekApprovalRequest = ApprovalRequest::where('category', $this->category)
@@ -134,7 +134,7 @@ class LayerController extends Controller
 
                     if ($cekApprovalRequest->isNotEmpty()) {
                         $approvalRequestIds = $cekApprovalRequest->pluck('id');
-                
+
                         DB::transaction(function() use ($employeeId, $approverId, $approvalRequestIds) {
                             ApprovalRequest::where('category', $this->category)
                                            ->where('employee_id', $employeeId)
@@ -144,7 +144,7 @@ class LayerController extends Controller
                                                'updated_by' => null,
                                                'updated_at' => null
                                            ]);
-                
+
                             Approval::whereIn('request_id', $approvalRequestIds)
                                     ->delete();
                         });
@@ -163,7 +163,7 @@ class LayerController extends Controller
         $request->validate([
             'excelFile' => 'required|mimes:xlsx,xls,csv'
         ]);
-        
+
         // Muat file Excel ke dalam array
         $rows = Excel::toArray([], $request->file('excelFile'));
         $data = $rows[0]; // Ambil sheet pertama
@@ -220,7 +220,7 @@ class LayerController extends Controller
     public function show(Request $request)
     {
         $employeeId = $request->input('employee_id');
-        
+
         $approvalLayers1 = DB::table('approval_layer_backups as al')
         ->select('al.employee_id', 'emp.fullname', 'emp.job_level', 'emp.contribution_level_code', 'emp.group_company', 'emp.office_area', 'al.updated_by', 'al.updated_at', 'usr.name')
         ->selectRaw("GROUP_CONCAT(al.layer ORDER BY al.layer ASC SEPARATOR '|') AS layers")
