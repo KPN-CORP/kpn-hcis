@@ -33,6 +33,14 @@ class BusinessTripMessExport implements
         return [
             $mess->no_sppd,
             $mess->no_mess,
+            $mess->unit,
+            $mess->contribution_level_code,
+            $mess->lokasi_mess,
+            $mess->jmlkmr_mess,
+            $mess->tgl_masuk_mess,
+            $mess->tgl_keluar_mess,
+            $mess->total_hari,
+            $mess->approval_status,
         ];
     }
 
@@ -40,7 +48,15 @@ class BusinessTripMessExport implements
     {
         return [
             'No SPPD',
-            'No Mess'
+            'No Mess',
+            'Unit',
+            'Contribution Level Code',
+            'Lokasi Mess',
+            'Jumlah Kamar',
+            'Tanggal Masuk',
+            'Tanggal Keluar',
+            'Total Hari',
+            'Approval Status',
         ];
     }
 

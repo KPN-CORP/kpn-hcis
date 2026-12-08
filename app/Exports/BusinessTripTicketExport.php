@@ -33,6 +33,25 @@ class BusinessTripTicketExport implements
         return [
             $ticket->no_sppd,
             $ticket->no_tkt,
+            $ticket->unit,
+            $ticket->contribution_level_code,
+            $ticket->jk_tkt,
+            $ticket->np_tkt,
+            $ticket->noktp_tkt,
+            $ticket->tlp_tkt,
+            $ticket->dari_tkt,
+            $ticket->ke_tkt,
+            $ticket->tgl_brkt_tkt,
+            $ticket->jam_brkt_tkt,
+            $ticket->tgl_plg_tkt,
+            $ticket->jam_plg_tkt,
+            $ticket->jenis_tkt,
+            $ticket->type_tkt,
+            $ticket->jns_dinas_tkt,
+            $ticket->booking_code,
+            $ticket->tkt_price,
+            $ticket->ket_tkt,
+            $ticket->approval_status,
         ];
     }
 
@@ -40,7 +59,26 @@ class BusinessTripTicketExport implements
     {
         return [
             'No SPPD',
-            'No Ticket'
+            'No Ticket',
+            'Unit',
+            'Contribution Level Code',
+            'Gender',
+            'Passenger Name',
+            'No KTP',
+            'No Telephone',
+            'From',
+            'To',
+            'Tanggal Berangkat',
+            'Jam Berangkat',
+            'Tanggal Pulang',
+            'Jam Pulang',
+            'Jenis Tiket',
+            'Tipe Tiket',
+            'Jenis Dinas',
+            'Booking Code',
+            'Harga Tiket',
+            'Keterangan',
+            'Approval Status',
         ];
     }
 

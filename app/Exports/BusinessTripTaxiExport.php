@@ -33,6 +33,11 @@ class BusinessTripTaxiExport implements
         return [
             $taxi->no_sppd,
             $taxi->no_vt,
+            $taxi->unit,
+            $taxi->nominal_vt,
+            $taxi->vt_detail,
+            $taxi->keeper_vt,
+            $taxi->approval_status,
         ];
     }
 
@@ -40,7 +45,12 @@ class BusinessTripTaxiExport implements
     {
         return [
             'No SPPD',
-            'No Taxi'
+            'No Taxi',
+            'Unit',
+            'Nominal Taksi',
+            'Detail',
+            'Keeper',
+            'Approval Status',
         ];
     }
 

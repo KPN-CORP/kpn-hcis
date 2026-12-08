@@ -33,6 +33,19 @@ class BusinessTripHotelExport implements
         return [
             $hotel->no_sppd,
             $hotel->no_htl,
+            $hotel->unit,
+            $hotel->contribution_level_code,
+            $hotel->nama_htl,
+            $hotel->lokasi_htl,
+            $hotel->jmlkmr_htl,
+            $hotel->bed_htl,
+            $hotel->tgl_masuk_htl,
+            $hotel->tgl_keluar_htl,
+            $hotel->total_hari,
+            $hotel->booking_code,
+            $hotel->booking_price,
+            $hotel->approval_status,
+            $hotel->description,
         ];
     }
 
@@ -40,7 +53,20 @@ class BusinessTripHotelExport implements
     {
         return [
             'No SPPD',
-            'No Hotel'
+            'No Hotel',
+            'Unit',
+            'Contribution Level Code',
+            'Nama Hotel',
+            'Lokasi Hotel',
+            'Jumlah Kamar',
+            'Bed',
+            'Tanggal Masuk',
+            'Tanggal Keluar',
+            'Total Hari',
+            'Booking Code',
+            'Booking Price',
+            'Approval Status',
+            'Description',
         ];
     }
 
