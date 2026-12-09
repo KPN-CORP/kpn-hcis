@@ -7,6 +7,8 @@ use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithStyles;
+use Maatwebsite\Excel\Concerns\WithTitle;
+use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class BusinessTripCAExport implements
@@ -14,13 +16,29 @@ class BusinessTripCAExport implements
     WithMapping,
     WithHeadings,
     ShouldAutoSize,
-    WithStyles
+    WithStyles,
+    WithTitle,
+    WithColumnWidths
 {
     protected $caData;
 
     public function __construct($caData)
     {
         $this->caData = $caData;
+    }
+
+    public function title(): string
+    {
+        return 'CA';
+    }
+
+    public function columnWidths(): array
+    {
+        return [
+            'H' => 60,
+            'O' => 60,
+            'P' => 60,
+        ];
     }
 
     public function collection()
@@ -92,13 +110,26 @@ class BusinessTripCAExport implements
 
     public function styles(Worksheet $sheet)
     {
-        $sheet->getStyle('A1:E1')->applyFromArray([
+        $sheet->getStyle('A1:Y1')->applyFromArray([
             'font' => [
                 'bold' => true,
                 'size' => 12,
             ],
             'alignment' => [
                 'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
+            ],
+            "fill" => [
+                "fillType" => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                "startColor" => [
+                    "argb" => "FFCCFFCC", // Light green color
+                ],
+            ],
+            "borders" => [
+                "allBorders" => [
+                    "borderStyle" =>
+                        \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
+                    "color" => ["argb" => "FF000000"], // Black border color
+                ],
             ],
         ]);
     }

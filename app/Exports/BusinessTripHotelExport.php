@@ -7,6 +7,8 @@ use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithStyles;
+use Maatwebsite\Excel\Concerns\WithTitle;
+use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class BusinessTripHotelExport implements
@@ -14,13 +16,28 @@ class BusinessTripHotelExport implements
     WithMapping,
     WithHeadings,
     ShouldAutoSize,
-    WithStyles
+    WithStyles,
+    WithTitle,
+    WithColumnWidths
 {
     protected $hotelData;
 
     public function __construct($hotelData)
     {
         $this->hotelData = $hotelData;
+    }
+
+    public function title(): string
+    {
+        return 'Hotel';
+    }
+
+    public function columnWidths(): array
+    {
+        return [
+            'F' => 60,
+            'O' => 100,
+        ];
     }
 
     public function collection()
@@ -72,13 +89,26 @@ class BusinessTripHotelExport implements
 
     public function styles(Worksheet $sheet)
     {
-        $sheet->getStyle('A1:E1')->applyFromArray([
+        $sheet->getStyle('A1:O1')->applyFromArray([
             'font' => [
                 'bold' => true,
                 'size' => 12,
             ],
             'alignment' => [
                 'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
+            ],
+            "fill" => [
+                "fillType" => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                "startColor" => [
+                    "argb" => "FFCCFFCC", // Light green color
+                ],
+            ],
+            "borders" => [
+                "allBorders" => [
+                    "borderStyle" =>
+                        \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
+                    "color" => ["argb" => "FF000000"], // Black border color
+                ],
             ],
         ]);
     }

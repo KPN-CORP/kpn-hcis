@@ -7,6 +7,7 @@ use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithStyles;
+use Maatwebsite\Excel\Concerns\WithTitle;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class BusinessTripMessExport implements
@@ -14,13 +15,19 @@ class BusinessTripMessExport implements
     WithMapping,
     WithHeadings,
     ShouldAutoSize,
-    WithStyles
+    WithStyles,
+    WithTitle
 {
     protected $messData;
 
     public function __construct($messData)
     {
         $this->messData = $messData;
+    }
+
+    public function title(): string
+    {
+        return 'Mess';
     }
 
     public function collection()
@@ -62,13 +69,26 @@ class BusinessTripMessExport implements
 
     public function styles(Worksheet $sheet)
     {
-        $sheet->getStyle('A1:E1')->applyFromArray([
+        $sheet->getStyle('A1:J1')->applyFromArray([
             'font' => [
                 'bold' => true,
                 'size' => 12,
             ],
             'alignment' => [
                 'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
+            ],
+            "fill" => [
+                "fillType" => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                "startColor" => [
+                    "argb" => "FFCCFFCC", // Light green color
+                ],
+            ],
+            "borders" => [
+                "allBorders" => [
+                    "borderStyle" =>
+                        \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
+                    "color" => ["argb" => "FF000000"], // Black border color
+                ],
             ],
         ]);
     }

@@ -9,6 +9,7 @@ use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
+use Maatwebsite\Excel\Concerns\WithTitle;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class BusinessTripExport implements
@@ -16,7 +17,8 @@ class BusinessTripExport implements
     WithMapping,
     ShouldAutoSize,
     WithHeadings,
-    WithStyles
+    WithStyles,
+    WithTitle
 {
     use Exportable;
 
@@ -29,6 +31,11 @@ class BusinessTripExport implements
         $this->businessTrips = $businessTrips;
         $this->caData = $caData;
         $this->btApprovalData = $btApprovalData;
+    }
+
+    public function title(): string
+    {
+        return 'Business Trip';
     }
 
     public function collection()

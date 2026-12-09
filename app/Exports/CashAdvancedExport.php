@@ -9,15 +9,13 @@ use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithEvents;
+use Maatwebsite\Excel\Concerns\WithMultipleSheets;
+use Maatwebsite\Excel\Concerns\WithTitle;
 use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Maatwebsite\Excel\Events\AfterSheet;
 
-class CashAdvancedExport implements
-    FromCollection,
-    WithHeadings,
-    WithStyles,
-    WithEvents
+class CashAdvancedExport implements WithMultipleSheets
 {
     protected $startDate;
     protected $endDate;
@@ -28,6 +26,28 @@ class CashAdvancedExport implements
     protected $permissionCompanies;
     protected $permissionGroupCompanies;
     protected $roles;
+
+    // Data hasil query disimpan agar tidak diproses ulang oleh setiap sheet.
+    protected $mainData;
+    protected $isPrepared = false;
+
+    protected $detailData = [
+        "detail_perdiem" => [],
+        "detail_transport" => [],
+        "detail_penginapan" => [],
+        "detail_lainnya" => [],
+        "detail_e" => [],
+        "relation_e" => [],
+    ];
+
+    protected $detailDataDeklarasi = [
+        "detail_perdiem" => [],
+        "detail_transport" => [],
+        "detail_penginapan" => [],
+        "detail_lainnya" => [],
+        "detail_e" => [],
+        "relation_e" => [],
+    ];
 
     public function __construct(
         $startDate,
@@ -60,8 +80,386 @@ class CashAdvancedExport implements
             $restrictionData["contribution_level_code"] ?? [];
     }
 
+    public function sheets(): array
+    {
+        // Jalankan query dan pembentukan data utama hanya satu kali.
+        $mainData = $this->collection();
+
+        return [
+            'Cash Advanced' => $this->makeMainSheet($mainData),
+            'Detail Perdiem' => $this->makeDetailSheet('detail_perdiem'),
+            'Detail Transport' => $this->makeDetailSheet('detail_transport'),
+            'Detail Penginapan' => $this->makeDetailSheet('detail_penginapan'),
+            'Detail Lainnya' => $this->makeDetailSheet('detail_lainnya'),
+            'Detail Entertain' => $this->makeDetailSheet('detail_e'),
+            'Relation Entertain' => $this->makeDetailSheet('relation_e'),
+            'Deklarasi - Detail Perdiem' => $this->makeDetailDeklarasiSheet('detail_perdiem'),
+            'Deklarasi - Detail Transport' => $this->makeDetailDeklarasiSheet('detail_transport'),
+            'Deklarasi - Detail Penginapan' => $this->makeDetailDeklarasiSheet('detail_penginapan'),
+            'Deklarasi - Detail Lainnya' => $this->makeDetailDeklarasiSheet('detail_lainnya'),
+            'Deklarasi - Detail Entertain' => $this->makeDetailDeklarasiSheet('detail_e'),
+            'Deklarasi - Relation Entertain' => $this->makeDetailDeklarasiSheet('relation_e'),
+        ];
+    }
+
+    protected function makeMainSheet($data)
+    {
+        $parent = $this;
+
+        return new class($parent, $data) implements
+            FromCollection,
+            WithHeadings,
+            WithStyles,
+            WithEvents,
+            WithTitle
+        {
+            protected $parent;
+            protected $data;
+
+            public function __construct($parent, $data)
+            {
+                $this->parent = $parent;
+                $this->data = $data;
+            }
+
+            public function collection()
+            {
+                return $this->data;
+            }
+
+            public function headings(): array
+            {
+                return $this->parent->headings();
+            }
+
+            public function styles(Worksheet $sheet)
+            {
+                return $this->parent->styles($sheet);
+            }
+
+            public function registerEvents(): array
+            {
+                return $this->parent->registerEvents();
+            }
+
+            public function title(): string
+            {
+                return 'Cash Advanced';
+            }
+        };
+    }
+
+    protected function makeDetailSheet($detailType)
+    {
+        $detailData = $this->detailData[$detailType] ?? [];
+
+        $sheetTitles = [
+            'detail_perdiem' => 'Detail Perdiem',
+            'detail_transport' => 'Detail Transport',
+            'detail_penginapan' => 'Detail Penginapan',
+            'detail_lainnya' => 'Detail Lainnya',
+            'detail_e' => 'Detail Entertain',
+            'relation_e' => 'Relation Entertain',
+        ];
+
+        return new class($detailData, $sheetTitles[$detailType]) implements
+            FromCollection,
+            WithHeadings,
+            WithStyles,
+            WithTitle
+        {
+            protected $data;
+            protected $sheetTitle;
+
+            public function __construct($data, $sheetTitle)
+            {
+                $this->data = $data;
+                $this->sheetTitle = $sheetTitle;
+            }
+
+            public function collection()
+            {
+                return collect($this->data);
+            }
+
+            public function headings(): array
+            {
+                return [
+                    'No CA',
+                    'Employee ID',
+                    'Employee Name',
+                    'Tanggal',
+                    'Keterangan',
+                    'Company Code',
+                    'Type',
+                    'Fee Detail',
+                    'Name',
+                    'Position',
+                    'Company',
+                    'Purpose',
+                    'Relation Type',
+                    'Nominal',
+                    'Total Lainnya',
+                    'Other Details',
+                ];
+            }
+
+            public function styles(Worksheet $sheet)
+            {
+                return [
+                    1 => [
+                        'font' => [
+                            'bold' => true,
+                            'color' => ['argb' => 'FFFFFFFF'],
+                        ],
+                        'fill' => [
+                            'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                            'startColor' => ['argb' => '228B22'],
+                        ],
+                        'alignment' => [
+                            'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
+                            'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER,
+                        ],
+                    ],
+                ];
+            }
+
+            public function title(): string
+            {
+                return $this->sheetTitle;
+            }
+        };
+    }
+
+    protected function makeDetailDeklarasiSheet($detailType)
+    {
+        $detailData = $this->detailDataDeklarasi[$detailType] ?? [];
+
+        $sheetTitles = [
+            'detail_perdiem' => 'Deklarasi - Detail Perdiem',
+            'detail_transport' => 'Deklarasi - Detail Transport',
+            'detail_penginapan' => 'Deklarasi - Detail Penginapan',
+            'detail_lainnya' => 'Deklarasi - Detail Lainnya',
+            'detail_e' => 'Deklarasi - Detail Entertain',
+            'relation_e' => 'Deklarasi - Relation Entertain',
+        ];
+
+        return new class($detailData, $sheetTitles[$detailType]) implements
+            FromCollection,
+            WithHeadings,
+            WithStyles,
+            WithTitle
+        {
+            protected $data;
+            protected $sheetTitle;
+
+            public function __construct($data, $sheetTitle)
+            {
+                $this->data = $data;
+                $this->sheetTitle = $sheetTitle;
+            }
+
+            public function collection()
+            {
+                return collect($this->data);
+            }
+
+            public function headings(): array
+            {
+                return [
+                    'No CA',
+                    'Employee ID',
+                    'Employee Name',
+                    'Tanggal',
+                    'Keterangan',
+                    'Company Code',
+                    'Type',
+                    'Fee Detail',
+                    'Name',
+                    'Position',
+                    'Company',
+                    'Purpose',
+                    'Relation Type',
+                    'Nominal',
+                    'Total Lainnya',
+                    'Other Details',
+                ];
+            }
+
+            public function styles(Worksheet $sheet)
+            {
+                return [
+                    1 => [
+                        'font' => [
+                            'bold' => true,
+                            'color' => ['argb' => 'FFFFFFFF'],
+                        ],
+                        'fill' => [
+                            'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                            'startColor' => ['argb' => '228B22'],
+                        ],
+                        'alignment' => [
+                            'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
+                            'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER,
+                        ],
+                    ],
+                ];
+            }
+
+            public function title(): string
+            {
+                return $this->sheetTitle;
+            }
+        };
+    }
+
+    protected function appendDetailRows($row)
+    {
+        // TODO: Ganti 'detail_ca' dengan nama kolom JSON sebenarnya di ca_transactions.
+        $details = $row->detail_ca ?? [];
+
+        if (is_string($details)) {
+            $details = json_decode($details, true) ?? [];
+        }
+
+        if (!is_array($details)) {
+            return;
+        }
+
+        foreach ($this->detailData as $detailType => $existingData) {
+            $items = $details[$detailType] ?? [];
+
+            if (!is_array($items)) {
+                continue;
+            }
+
+            foreach ($items as $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+
+                $relationType = '';
+                if (isset($item['relation_type']) && is_array($item['relation_type'])) {
+                    $relationType = implode(', ', array_keys(array_filter($item['relation_type'])));
+                }
+
+                $knownFields = [
+                    'tanggal',
+                    'keterangan',
+                    'company_code',
+                    'type',
+                    'fee_detail',
+                    'name',
+                    'position',
+                    'company',
+                    'purpose',
+                    'relation_type',
+                    'nominal',
+                    'totalLainnya',
+                ];
+
+                $otherDetails = array_diff_key($item, array_flip($knownFields));
+
+                $this->detailData[$detailType][] = [
+                    'No CA' => $row->no_ca ?? '',
+                    'Employee ID' => $row->employee_id ?? '',
+                    'Employee Name' => $row->fullname ?? '',
+                    'Tanggal' => $item['tanggal'] ?? '',
+                    'Keterangan' => $item['keterangan'] ?? '',
+                    'Company Code' => $item['company_code'] ?? '',
+                    'Type' => $item['type'] ?? '',
+                    'Fee Detail' => $item['fee_detail'] ?? '',
+                    'Name' => $item['name'] ?? '',
+                    'Position' => $item['position'] ?? '',
+                    'Company' => $item['company'] ?? '',
+                    'Purpose' => $item['purpose'] ?? '',
+                    'Relation Type' => $relationType,
+                    'Nominal' => $item['nominal'] ?? '',
+                    'Total Lainnya' => $item['totalLainnya'] ?? '',
+                    'Other Details' => !empty($otherDetails)
+                        ? json_encode($otherDetails, JSON_UNESCAPED_UNICODE)
+                        : '',
+                ];
+            }
+        }
+    }
+
+    protected function appendDetailDeklarasiRows($row)
+    {
+        $details = $row->declare_ca ?? [];
+
+        if (is_string($details)) {
+            $details = json_decode($details, true) ?? [];
+        }
+
+        if (!is_array($details)) {
+            return;
+        }
+
+        foreach ($this->detailDataDeklarasi as $detailType => $existingData) {
+            $items = $details[$detailType] ?? [];
+
+            if (!is_array($items)) {
+                continue;
+            }
+
+            foreach ($items as $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+
+                $relationType = '';
+                if (isset($item['relation_type']) && is_array($item['relation_type'])) {
+                    $relationType = implode(', ', array_keys(array_filter($item['relation_type'])));
+                }
+
+                $knownFields = [
+                    'tanggal',
+                    'keterangan',
+                    'company_code',
+                    'type',
+                    'fee_detail',
+                    'name',
+                    'position',
+                    'company',
+                    'purpose',
+                    'relation_type',
+                    'nominal',
+                    'totalLainnya',
+                ];
+
+                $otherDetails = array_diff_key($item, array_flip($knownFields));
+
+                $this->detailDataDeklarasi[$detailType][] = [
+                    'No CA' => $row->no_ca ?? '',
+                    'Employee ID' => $row->employee_id ?? '',
+                    'Employee Name' => $row->fullname ?? '',
+                    'Tanggal' => $item['tanggal'] ?? '',
+                    'Keterangan' => $item['keterangan'] ?? '',
+                    'Company Code' => $item['company_code'] ?? '',
+                    'Type' => $item['type'] ?? '',
+                    'Fee Detail' => $item['fee_detail'] ?? '',
+                    'Name' => $item['name'] ?? '',
+                    'Position' => $item['position'] ?? '',
+                    'Company' => $item['company'] ?? '',
+                    'Purpose' => $item['purpose'] ?? '',
+                    'Relation Type' => $relationType,
+                    'Nominal' => $item['nominal'] ?? '',
+                    'Total Lainnya' => $item['totalLainnya'] ?? '',
+                    'Other Details' => !empty($otherDetails)
+                        ? json_encode($otherDetails, JSON_UNESCAPED_UNICODE)
+                        : '',
+                ];
+            }
+        }
+    }
+
     public function collection()
     {
+        if ($this->isPrepared) {
+            return $this->mainData;
+        }
+
         // Definisikan kategori dengan nomor romawi
         $categories = [
             "dns" => ["I", "Dinas"],
@@ -269,6 +667,10 @@ class CashAdvancedExport implements
             // NEW LOGIC
             // Tambahkan data kategori dengan nomor urut
             $categoryData->each(function ($row) use ($data) {
+                // Ambil detail JSON dari row yang sama; tidak membuat query tambahan.
+                $this->appendDetailRows($row);
+                $this->appendDetailDeklarasiRows($row);
+
                 $declare_estimate_date = GetCAEstimateHelper::declare_estimate_exclude_holiday(
                     $row->end_date,
                 );
@@ -443,7 +845,10 @@ class CashAdvancedExport implements
             "Balance" => (string) ($grandTotalBalance ?? 0),
         ]);
 
-        return $data;
+        $this->mainData = $data;
+        $this->isPrepared = true;
+
+        return $this->mainData;
     }
 
     public function headings(): array
