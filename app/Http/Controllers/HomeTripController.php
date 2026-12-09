@@ -2,8 +2,6 @@
 namespace App\Http\Controllers;
 
 use App\Mail\HomeTripNotification;
-use App\Mail\TicketNotification;
-use App\Models\BusinessTrip;
 use App\Models\Company;
 use App\Models\Employee;
 use App\Models\HomeTrip;
@@ -11,17 +9,20 @@ use App\Models\Location;
 use App\Models\Tiket;
 use App\Models\TiketApproval;
 use App\Models\Designation;
-use Exception;
 use Illuminate\Http\Request;
 use App\Models\Dependents;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Mail;
-use App\Models\MasterBusinessUnit;
 use Illuminate\Support\Facades\Auth;
-use App\Http\Controllers\date_interval_create_from_string;
 use Illuminate\Support\Facades\Log;
 use App\Models\MatrixApproval;
+use App\Models\TransportHub;
+use App\Models\HomeTripPlanHistory;
+use Illuminate\Support\Facades\Validator;
+use App\Imports\ImportHometripPlafond;
+use Maatwebsite\Excel\Facades\Excel;
+use App\Exports\ImportHometripPlafondFailedExport;
 
 class HomeTripController extends Controller
 {
@@ -137,21 +138,51 @@ class HomeTripController extends Controller
         foreach ($employees_cast as $employee) {
             $joiningDate = date_create($employee->date_of_joining);
             $monthDay = $joiningDate->format('m-d');
-            $eligibleYear = (int) $joiningDate->format('Y') + 1;
-            $eligibleDateThisYear = $currentYear . '-' . $monthDay;
 
-            if ($eligibleYear <= $currentYear && date('Y-m-d') >= $eligibleDateThisYear) {
-                $dependents = Dependents::where('employee_id', $employee->employee_id)->get();
+            if (in_array(strtolower($employee->group_company), [
+                "downstream"
+            ])) {
+                $eligibleYear = (int) $joiningDate->format('Y') + 1;
+                $eligibleDateThisYear = $currentYear . '-' . $monthDay;
+                $isEligibleThisYear = false;
+
+                if ($eligibleYear <= $currentYear && date('Y-m-d') >= $eligibleDateThisYear) {
+                    $isEligibleThisYear = true;
+                }
+
+                $hasHomeTripThisPeriod = HomeTrip::where('employee_id', $employee->employee_id)
+                    ->where('period', $currentYear)
+                    ->where('relation_type', 'Employee')
+                    ->exists();
+
+                $hasEverHadHomeTrip = HomeTrip::where('employee_id', $employee->employee_id)
+                    ->where('relation_type', 'Employee')
+                    ->exists();
+
+                $isProbation = $employee->employee_type == 'Probation';
+
+                $spouse = Dependents::where('employee_id', $employee->employee_id)
+                    ->where('relation_type', 'Spouse')
+                    ->limit(1)
+                    ->get();
+
+                $children = Dependents::where('employee_id', $employee->employee_id)
+                    ->where('relation_type', 'Child')
+                    ->whereDate('date_of_birth', '>=', now()->subYears(21)->toDateString())
+                    ->orderBy('date_of_birth', 'asc')
+                    ->limit(3)
+                    ->get();
+
+                $dependents = $spouse->merge($children);
+
                 $totalFamilyMembers = $dependents->count() + 1;
 
                 $quota = $totalFamilyMembers * 2;
 
-                $existingHomeTrip = HomeTrip::where('employee_id', $employee->employee_id)
-                    ->where('period', $currentYear)
-                    ->where('relation_type', 'Employee')
-                    ->first();
-
-                if (!$existingHomeTrip) {
+                if (
+                    (!$hasEverHadHomeTrip && !$isProbation) ||
+                    ($isEligibleThisYear && !$hasHomeTripThisPeriod && !$isProbation)
+                ) {
                     $homeTrip = new HomeTrip();
                     $homeTrip->id = Str::uuid();
                     $homeTrip->employee_id = $employee->employee_id;
@@ -164,6 +195,36 @@ class HomeTripController extends Controller
                     $homeTrip->save();
 
                     session()->flash('refresh', true);
+                }
+            } else {
+                $eligibleYear = (int) $joiningDate->format('Y') + 1;
+                $eligibleDateThisYear = $currentYear . '-' . $monthDay;
+
+                if ($eligibleYear <= $currentYear && date('Y-m-d') >= $eligibleDateThisYear) {
+                    $dependents = Dependents::where('employee_id', $employee->employee_id)->get();
+                    $totalFamilyMembers = $dependents->count() + 1;
+
+                    $quota = $totalFamilyMembers * 2;
+
+                    $existingHomeTrip = HomeTrip::where('employee_id', $employee->employee_id)
+                        ->where('period', $currentYear)
+                        ->where('relation_type', 'Employee')
+                        ->first();
+
+                    if (!$existingHomeTrip) {
+                        $homeTrip = new HomeTrip();
+                        $homeTrip->id = Str::uuid();
+                        $homeTrip->employee_id = $employee->employee_id;
+                        $homeTrip->name = $employee->fullname;
+                        $homeTrip->relation_type = 'Employee';
+                        $homeTrip->quota = $quota;
+                        $homeTrip->last_generate = $eligibleDateThisYear;
+                        $homeTrip->period = $currentYear;
+                        $homeTrip->created_by = $userId;
+                        $homeTrip->save();
+
+                        session()->flash('refresh', true);
+                    }
                 }
             }
 
@@ -257,6 +318,18 @@ class HomeTripController extends Controller
             ->where('relation_type', '=', 'employee')
             ->first();
 
+        $transportHubs = TransportHub::where("is_active", true);
+
+        if (in_array(strtolower($employee_data->group_company), [
+            "downstream",
+            "plantations",
+            "kpn plantations"
+        ])) {
+            $transportHubs = $transportHubs->where("group_company", "Downstream");
+        }
+
+        $transportHubs = $transportHubs->pluck("name");
+
         return view('hcis.reimbursements.homeTrip.form.formHt', [
             'link' => $link,
             'parentLink' => $parentLink,
@@ -268,6 +341,7 @@ class HomeTripController extends Controller
             'employee_data' => $employee_data,
             'employees' => $employees,
             'employee_name' => $employee_name,
+            "transport_hubs" => $transportHubs,
         ]);
     }
 
@@ -371,6 +445,15 @@ class HomeTripController extends Controller
             $tiket->jns_dinas_tkt = 'Cuti';
             $tiket->tkt_only = 'Y';
             $tiket->no_sppd = '-';
+
+            if (!empty($request->others_dari_tkt[$key])) {
+                $tiket->dari_tkt = $request->others_dari_tkt[$key];
+            }
+
+            if (!empty($request->others_ke_tkt[$key])) {
+                $tiket->ke_tkt = $request->others_ke_tkt[$key];
+            }
+
             $tiket->save();
 
             $noTktList[] = $tiket->no_tkt;
@@ -492,6 +575,19 @@ class HomeTripController extends Controller
                 'more_tkt' => ($index < $ticketCount - 1) ? 'Ya' : 'Tidak'
             ];
         }
+
+        $transportHubs = TransportHub::where("is_active", true);
+
+        if (in_array(strtolower($employee_data->group_company), [
+            "downstream",
+            "plantations",
+            "kpn plantations"
+        ])) {
+            $transportHubs = $transportHubs->where("group_company", "Downstream");
+        }
+
+        $transportHubs = $transportHubs->pluck("name");
+
         // dd($AllMembers);
         return view('hcis.reimbursements.homeTrip.form.editFormHt', [
             'link' => $link,
@@ -507,7 +603,7 @@ class HomeTripController extends Controller
             'transactions' => $transactions,
             'ticketData' => $ticketData,
             'ticket' => $ticket,
-
+            "transport_hubs" =>$transportHubs
         ]);
     }
 
@@ -641,6 +737,14 @@ class HomeTripController extends Controller
                     'tkt_only' => 'Y',
                     'no_sppd' => '-',
                 ];
+
+                if (!empty($request->others_dari_tkt[$key])) {
+                    $ticketData['dari_tkt'] = $request->others_dari_tkt[$key];
+                }
+
+                if (!empty($request->others_ke_tkt[$key])) {
+                    $ticketData['ke_tkt'] = $request->others_ke_tkt[$key];
+                }
 
                 if (isset($existingTickets[$selectedName])) {
                     $existingTicket = $existingTickets[$selectedName];
@@ -1057,6 +1161,326 @@ class HomeTripController extends Controller
         ));
     }
 
+    public function homeTripGetEligiblePeriods() {
+        $now = Carbon::now();
+        $lastYear = $now->year - 1;
+        $currentYear = $now->year;
+        $nextYear = $now->year + 1;
+
+        return response()->json([
+            "status" => true,
+            "message" => "Ok",
+            "data" => [
+                $lastYear,
+                $currentYear,
+                $nextYear
+            ]
+        ], 200);
+    }
+
+    public function homeTripGetEligibleEmployees($period) {
+        $userRole = auth()->user()->roles->first();
+        $roleRestriction = json_decode($userRole->restriction, true);
+        $restrictedWorkAreas = $roleRestriction['work_area_code'] ?? [];
+        $restrictedGroupCompanies = $roleRestriction['group_company'] ?? [];
+
+        $employeeQuery = Employee::whereNull("deleted_at")->orderBy("fullname", "asc");
+
+        if (!empty($restrictedWorkAreas)) {
+            $employeeQuery = $employeeQuery->whereIn("work_area_code", $restrictedWorkAreas);
+        }
+
+        if (!empty($restrictedGroupCompanies)) {
+            $employeeQuery = $employeeQuery->whereIn("group_company", $restrictedGroupCompanies);
+        }
+
+        $employees = $employeeQuery->get();
+
+        $rows = [];
+
+        foreach($employees as $employee) {
+            $isValid = true;
+            $errorMessage = $this->validateEmployeeEligible($employee, $period);
+
+            if (!empty($errorMessage)) {
+                $isValid = false;
+            }
+
+            $rows[] = [
+                "employee_id" => $employee->employee_id,
+                "employee_name" => $employee->fullname,
+                "is_valid" => $isValid,
+                "error_message" => $errorMessage
+            ];
+        }
+
+        return response()->json([
+            "status" => true,
+            "message" => "Ok",
+            "data" => $rows
+        ], 200);
+    }
+
+    public function homeTripPlafondAdd(Request $req) {
+        $now = Carbon::now();
+        $currentYear = $now->year;
+        $formattedCurrentDate = $now->format('Y-m-d');
+        $actorID = $req->actor_id ?: null;
+        $employeeID = $req->employee_id ?: null;
+        $period = $req->period ?: $currentYear;
+        $quota = $req->quota ?: 0;
+
+        if (!$actorID) {
+            return response()->json([
+                "status" => false,
+                "message" => "Actor ID can't be empty!"
+            ], 400);
+        }
+        if (!$employeeID) {
+            return response()->json([
+                "status" => false,
+                "message" => "Employee ID can't be empty!"
+            ], 400);
+        }
+
+        $actor = Employee::where("id", $actorID)->first();
+        if (!$actor) {
+            return response()->json([
+                "status" => false,
+                "message" => "Actor not found!"
+            ], 422);
+        }
+
+        $employee = Employee::where("employee_id", $employeeID)->first();
+        if (!$employee) {
+            return response()->json([
+                "status" => false,
+                "message" => "Employee not found!"
+            ], 422);
+        }
+
+        $existingHomeTripPlan = HomeTrip::where('employee_id', $employee->employee_id)
+            ->where('period', $period)
+            ->where('relation_type', 'Employee')
+            ->whereNull("deleted_at")
+            ->first();
+        if ($existingHomeTripPlan) {
+            return response()->json([
+                "status" => false,
+                "message" => "Hometrip plafond for this period (" . $period . ") already exist!"
+            ], 422);
+        }
+
+        $hometripPlanID = Str::uuid();
+
+        HomeTrip::create([
+            'id ' => $hometripPlanID,
+            'employee_id' => $employee->employee_id,
+            'name' => $employee->fullname,
+            'relation_type' => 'Employee',
+            'quota' => $quota,
+            'last_generate' => $formattedCurrentDate,
+            'period' => $period,
+            'created_by' => $actorID
+        ]);
+
+        HomeTripPlanHistory::create([
+            'uuid' => Str::uuid(),
+            'ht_plan_id' => $hometripPlanID,
+            'employee_id_before' => $employee->employee_id,
+            'employee_id_after' => $employee->employee_id,
+            'name_before' => $employee->fullname,
+            'name_after' => $employee->fullname,
+            'relation_type_before' => 'Employee',
+            'relation_type_after' => 'Employee',
+            'quota_before' => $quota,
+            'quota_after' => $quota,
+            'period_before' => $period,
+            'period_after' => $period,
+            'last_generate_before' => $formattedCurrentDate,
+            'last_generate_after' => $formattedCurrentDate,
+            'created_by' => $actorID,
+        ]);
+
+        return response()->json([
+            "status" => true,
+            "message" => "Plafond successfully added"
+        ], 200);
+    }
+
+    public function homeTripPlafondUpdate(Request $req) {
+        $now = Carbon::now();
+        $currentYear = $now->year;
+        $actorID = $req->actor_id ?: null;
+        $employeeID = $req->employee_id ?: null;
+        $period = $req->period ?: $currentYear;
+        $quota = $req->quota ?: 0;
+
+        if (!$actorID) {
+            return response()->json([
+                "status" => false,
+                "message" => "Admin ID can't be empty!"
+            ], 400);
+        }
+        if (!$employeeID) {
+            return response()->json([
+                "status" => false,
+                "message" => "Employee ID can't be empty!"
+            ], 400);
+        }
+
+        $actor = Employee::where("id", $actorID)->first();
+        if (!$actor) {
+            return response()->json([
+                "status" => false,
+                "message" => "Admin not found!"
+            ], 422);
+        }
+
+        $employee = Employee::where("employee_id", $employeeID)->first();
+        if (!$employee) {
+            return response()->json([
+                "status" => false,
+                "message" => "Employee not found!"
+            ], 422);
+        }
+
+        $existingHomeTripPlan = HomeTrip::where('employee_id', $employee->employee_id)
+            ->where("period", $period)
+            ->where('relation_type', 'Employee')
+            ->whereNull("deleted_at")
+            ->first();
+        if (!$existingHomeTripPlan) {
+            return response()->json([
+                "status" => false,
+                "message" => "Hometrip plafond doesn't exist!"
+            ], 422);
+        }
+
+        if ($existingHomeTripPlan->employee_id != $employee->employee_id) {
+            return response()->json([
+                "status" => false,
+                "message" => "Hometrip employee doesn't match!"
+            ], 422);
+        }
+
+        $employeeIDBefore = $existingHomeTripPlan->employee_id;
+        $nameBefore = $existingHomeTripPlan->name;
+        $relationTypeBefore = $existingHomeTripPlan->relation_type;
+        $quotaBefore = $existingHomeTripPlan->quota;
+        $periodBefore = $existingHomeTripPlan->period;
+        $lastGenerateBefore = $existingHomeTripPlan->last_generate;
+
+        $existingHomeTripPlan->quota = $quota;
+
+        $existingHomeTripPlan->save();
+
+        HomeTripPlanHistory::create([
+            'uuid' => Str::uuid(),
+            'ht_plan_id' => $existingHomeTripPlan->id,
+            'employee_id_before' => $employeeIDBefore,
+            'employee_id_after' => $existingHomeTripPlan->employee_id,
+            'name_before' => $nameBefore,
+            'name_after' => $existingHomeTripPlan->name,
+            'relation_type_before' => $relationTypeBefore,
+            'relation_type_after' => $existingHomeTripPlan->relation_type,
+            'quota_before' => $quotaBefore,
+            'quota_after' => $existingHomeTripPlan->quota,
+            'period_before' => $periodBefore,
+            'period_after' => $existingHomeTripPlan->period,
+            'last_generate_before' => $lastGenerateBefore,
+            'last_generate_after' => $existingHomeTripPlan->last_generate,
+            'created_by' => $actorID,
+        ]);
+
+        return response()->json([
+            "status" => true,
+            "message" => "Plafond successfully adjusted"
+        ], 200);
+    }
+
+    public function homeTripPlafondImport(Request $req) {
+        $validator = Validator::make($req->all(), [
+            "file" => "required|mimes:xlsx,xls",
+            "attachment" => "nullable|mimes:pdf|max:3072",
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                "status" => false,
+                "message" => "Invalid file",
+                "errors" => $validator->errors(),
+            ], 400);
+        }
+
+        try {
+            $import = new ImportHometripPlafond();
+
+            Excel::import($import, $req->file("file"));
+
+            $failedRows = $import->afterImport();
+
+            $import->afterImport();
+
+            if (!empty($failedRows)) {
+                $filePath = "failed_imports/failed_import_hometrip_" . time() . ".xlsx";
+
+                Excel::store(new ImportHometripPlafondFailedExport($failedRows), $filePath, "public");
+
+                session()->put(
+                    "failed_import_path",
+                    asset("storage/" . $filePath),
+                );
+
+                return response()->json([
+                    "status" => true,
+                    "message" => "Transaction successfully added from Excel, but some of them failed."
+                ], 200);
+            } else {
+                return response()->json([
+                    "status" => true,
+                    "message" => "Transaction successfully added from Excel."
+                ], 200);
+            }
+        } catch (\App\Exceptions\ImportDataInvalidException $e) {
+            return response()->json([
+                "status" => false,
+                "message" => "Import error: " . $e->getMessage(),
+            ], 500);
+        } catch (\Exception $e) {
+            return response()->json([
+                "status" => false,
+                "message" => "An error occurred during import. Please check the file format.",
+                "error" => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    private function validateEmployeeEligible(Employee $employee, $period) {
+        $dateNow = date('Y-m-d');
+        $joiningDate = date_create($employee->date_of_joining);
+        $joiningDateMonthDay = $joiningDate->format('m-d');
+        $joiningDateEligibleYear = $joiningDate->format('Y') + 1;
+        $eligibleDateThisYear = $period . '-' . $joiningDateMonthDay;
+
+        if (!in_array(strtolower($employee->employee_type), [
+            "permanent",
+            "contract"
+        ])) {
+            return "This employee type (" . $employee->employee_type . ") is not eligible for hometrip";
+        }
+
+        if (empty($employee->homebase) || !$employee->homebase) {
+            return "The employee homebase is empty";
+        }
+
+        if ($joiningDateEligibleYear <= $period && $dateNow >= $eligibleDateThisYear ) {
+            return "";
+        }
+
+        return "This employee is not eligible for hometrip at this period";
+    }
+
     private function specialCaseApproval($employee) {
         if (!$employee) {
             return false;
@@ -1086,6 +1510,16 @@ class HomeTripController extends Controller
             return [
                 "l1" => "01126010012",
                 "l2" => "-",
+                "l3" => "-",
+                "l4" => "-",
+                "l5" => "-",
+                "l6" => "-",
+                "l7" => "-",
+            ];
+        } else if ($employee->employee_id == "02114020045") {
+            return [
+                "l1" => "01113090005",
+                "l2" => "01123090014",
                 "l3" => "-",
                 "l4" => "-",
                 "l5" => "-",

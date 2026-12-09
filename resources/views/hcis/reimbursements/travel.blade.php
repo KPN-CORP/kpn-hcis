@@ -55,7 +55,9 @@
 
     <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-xl-5 g-3">
 
-        @if (auth()->check() && (auth()->user()->employee && (strtolower(auth()->user()->employee->group_company) != "property")))
+        @if (auth()->check() && (auth()->user()->employee && !in_array(strtolower(auth()->user()->employee->group_company), [
+            "property"
+        ])))
             <div class="col">
                 <a href="{{ route('businessTrip.approval') }}" class="text-decoration-none">
                     <div class="menu-card d-flex flex-column align-items-center justify-content-center p-3 text-center">
@@ -93,20 +95,40 @@
             </a>
         </div>
 
-        @if(!empty(trim(Auth::user()->employee->homebase ?? '')) && trim(Auth::user()->employee->homebase) !== '-' && (preg_match('/^[4-9]/', $jobLevel)))
-        <div class="col">
-            <a href="{{ route('home-trip') }}" class="text-decoration-none">
-                <div class="menu-card d-flex flex-column align-items-center justify-content-center p-3 text-center">
-                    <img src="{{ asset('images/menu/home-trip.png') }}" alt="Home Trip" class="menu-icon mb-3 rounded-circle">
-                    <span class="menu-text">Home Trip</span>
+
+
+        @if(in_array(strtolower(Auth::user()->employee->group_company), [
+            "plantations",
+            "kpn plantations"
+        ]))
+            @if(Auth::user()->employee->is_eligible_for_hometrip)
+                <div class="col">
+                    <a href="{{ route('home-trip') }}" class="text-decoration-none">
+                        <div class="menu-card d-flex flex-column align-items-center justify-content-center p-3 text-center">
+                            <img src="{{ asset('images/menu/home-trip.png') }}" alt="Home Trip" class="menu-icon mb-3 rounded-circle">
+                            <span class="menu-text">Home Trip</span>
+                        </div>
+                    </a>
                 </div>
-            </a>
-        </div>
+            @endif
+        @else
+            @if(!empty(trim(Auth::user()->employee->homebase ?? '')) && trim(Auth::user()->employee->homebase) !== '-' && (preg_match('/^[4-9]/', $jobLevel)))
+                <div class="col">
+                    <a href="{{ route('home-trip') }}" class="text-decoration-none">
+                        <div class="menu-card d-flex flex-column align-items-center justify-content-center p-3 text-center">
+                            <img src="{{ asset('images/menu/home-trip.png') }}" alt="Home Trip" class="menu-icon mb-3 rounded-circle">
+                            <span class="menu-text">Home Trip</span>
+                        </div>
+                    </a>
+                </div>
+            @endif
         @endif
 
     </div>
 
-    @if (auth()->check() && (auth()->user()->employee && (strtolower(auth()->user()->employee->group_company) != "property")))
+    @if (auth()->check() && (auth()->user()->employee && !in_array(strtolower(auth()->user()->employee->group_company), [
+        "property"
+    ])))
         @if (auth()->check() && (auth()->user()->can('report_hcis_bt') || auth()->user()->can('report_hcis_ht') || auth()->user()->can('report_hcis_tkt') || auth()->user()->can('report_hcis_htl')))
             <div class="admin-panel w-100">
 

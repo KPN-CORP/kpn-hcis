@@ -23,6 +23,7 @@ class HomeTrip extends Model
         'quota',
         'period',
         'created_by',
+        'period_range'
     ];
 
     public function employee()
