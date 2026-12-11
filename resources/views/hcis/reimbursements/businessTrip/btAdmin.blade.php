@@ -104,15 +104,25 @@
                 <div class="row align-items-end">
                     <h3 class="card-title">SPPD Data</h3>
 
-                    <div class="col-md-5">
+                    <div class="col-md-2">
                         <label for="start-date" class="mb-2 mt-2">Departure Date:</label>
                         <input type="date" id="start-date" name="start-date" class="form-control"
                             value="{{ request()->query('start-date') }}" onchange="updateEndDate2()">
                     </div>
-                    <div class="col-md-5">
+                    <div class="col-md-2">
                         <label for="end-date" class="mb-2 mt-2">To:</label>
                         <input type="date" id="end-date" name="end-date" class="form-control"
                             value="{{ request()->query('end-date') }}" disabled>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="end-date" class="mb-2 mt-2">Costing Company:</label>
+                        <input type="date" id="end-date" name="end-date" class="form-control"
+                            value="{{ request()->query('company_code') }}" disabled>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="end-date" class="mb-2 mt-2">Destination:</label>
+                        <input type="date" id="end-date" name="end-date" class="form-control"
+                            value="{{ request()->query('destination') }}" disabled>
                     </div>
                     <div class="col-md-2 mt-2">
                         <button type="submit" class="btn btn-primary rounded-pill w-100">Find</button>

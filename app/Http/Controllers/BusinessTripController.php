@@ -7676,6 +7676,8 @@ class BusinessTripController extends Controller
         $filter = $request->input("filter", "all");
         $startDate = $request->query("start-date");
         $endDate = $request->query("end-date");
+        $filterDestination = $request->query("destination", "");
+        $filterCompanyCode = $request->query("company_code", "");
 
         if ($filter === "request") {
             $query->whereIn("status", [
@@ -7725,6 +7727,14 @@ class BusinessTripController extends Controller
             ) {
                 $query->whereIn("group_company", $permissionGroupCompanies);
             });
+        }
+
+        if (!empty($filterDestination)) {
+            $query->where("tujuan", $filterDestination);
+        }
+
+        if (!empty($filterCompanyCode)) {
+            $query->where("bb_perusahaan", $filterCompanyCode);
         }
 
         $sppd = $query->get();
@@ -8673,6 +8683,8 @@ class BusinessTripController extends Controller
         // Retrieve query parameters
         $startDate = $request->query("start-date");
         $endDate = $request->query("end-date");
+        $filterDestination = $request->query("destination", "");
+        $filterCompanyCode = $request->query("company_code", "");
 
         // Initialize query builders
         $query = BusinessTrip::query();
@@ -8697,6 +8709,14 @@ class BusinessTripController extends Controller
         // Apply filters if both dates are present
         if ($startDate && $endDate) {
             $query->whereBetween("mulai", [$startDate, $endDate]);
+        }
+
+        if (!empty($filterDestination)) {
+            $query->where("tujuan", $filterDestination);
+        }
+
+        if (!empty($filterCompanyCode)) {
+            $query->where("bb_perusahaan", $filterCompanyCode);
         }
 
         // Exclude drafts
