@@ -93,15 +93,33 @@
             </a>
         </div>
 
-        @if(!empty(trim(Auth::user()->employee->homebase ?? '')) && trim(Auth::user()->employee->homebase) !== '-' && (preg_match('/^[4-9]/', $jobLevel)))
-        <div class="col">
-            <a href="{{ route('home-trip') }}" class="text-decoration-none">
-                <div class="menu-card d-flex flex-column align-items-center justify-content-center p-3 text-center">
-                    <img src="{{ asset('images/menu/home-trip.png') }}" alt="Home Trip" class="menu-icon mb-3 rounded-circle">
-                    <span class="menu-text">Home Trip</span>
+
+
+        @if(in_array(strtolower(Auth::user()->employee->group_company), [
+            "plantations",
+            "kpn plantations"
+        ]))
+            @if(Auth::user()->employee->is_eligible_for_hometrip)
+                <div class="col">
+                    <a href="{{ route('home-trip') }}" class="text-decoration-none">
+                        <div class="menu-card d-flex flex-column align-items-center justify-content-center p-3 text-center">
+                            <img src="{{ asset('images/menu/home-trip.png') }}" alt="Home Trip" class="menu-icon mb-3 rounded-circle">
+                            <span class="menu-text">Home Trip</span>
+                        </div>
+                    </a>
                 </div>
-            </a>
-        </div>
+            @endif
+        @else
+            @if(!empty(trim(Auth::user()->employee->homebase ?? '')) && trim(Auth::user()->employee->homebase) !== '-' && (preg_match('/^[4-9]/', $jobLevel)))
+                <div class="col">
+                    <a href="{{ route('home-trip') }}" class="text-decoration-none">
+                        <div class="menu-card d-flex flex-column align-items-center justify-content-center p-3 text-center">
+                            <img src="{{ asset('images/menu/home-trip.png') }}" alt="Home Trip" class="menu-icon mb-3 rounded-circle">
+                            <span class="menu-text">Home Trip</span>
+                        </div>
+                    </a>
+                </div>
+            @endif
         @endif
 
     </div>
