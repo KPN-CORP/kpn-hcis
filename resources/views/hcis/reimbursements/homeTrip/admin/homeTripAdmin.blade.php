@@ -56,6 +56,35 @@
             padding-right: 10px;
             box-shadow: inset 6px 0 0 #fff;
         }
+
+        .select2-employee-option {
+            display: flex;
+            flex-direction: column;
+            padding: 3px 0;
+            line-height: 1.4;
+        }
+
+        .select2-employee-name {
+            font-size: 14px;
+            font-weight: 500;
+            color: #212529;
+        }
+
+        .select2-employee-error {
+            font-size: 11px;
+            color: #dc3545;
+            white-space: normal;
+            line-height: 1.3;
+            margin-top: 3px;
+        }
+
+        .select2-container {
+            width: 100% !important;
+        }
+
+        .select2-dropdown {
+            z-index: 1060;
+        }
     </style>
 @endsection
 
@@ -73,7 +102,17 @@
                         </ol>
                     </div>
                     <a href="{{ route('reimbursements') }}" class="mb-2 mt-2 me-4 page-title"><i class="ri-arrow-left-circle-line"></i></a>
-                    <a href="{{ route('ticket.admin', ['tkt_type' => 'Cuti']) }}" class="mb-2 mt-2 btn btn-primary"> <i class="bi bi-file-earmark-post"></i> Report  </a>  
+                    <a href="{{ route('ticket.admin', ['tkt_type' => 'Cuti']) }}" class="mb-2 mt-2 btn btn-primary"> <i class="bi bi-file-earmark-post"></i> Report  </a>
+                    <button id="hometrip-import-plafond-button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#hometrip-plafond-import" type="button" title="Import Plafond"
+                        data-admin-id="{{ auth()->user()->employee->id }}"
+                    >
+                        <i class="bi bi-file-earmark-spreadsheet-fill"></i> Import Plafond
+                    </button>
+                    <button id="hometrip-add-plafond-button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#hometrip-plafond-add" type="button" title="Add Plafond"
+                        data-admin-id="{{ auth()->user()->employee->id }}"
+                    >
+                        <i class="ri-add-box-line"></i> Add Plafond
+                    </button>
                 </div>
             </div>
         </div>
@@ -136,13 +175,13 @@
                                         <th class="text-center">Family Count</th>
                                         <th class="text-center">Period</th>
                                         <th class="text-center">Ticket Count</th>
-                                        <th class="text-center">Detail Plafond</th>
+                                        <th class="text-center">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @if (request()->get('stat') == '-')
                                     @else
-                                        @foreach ($ht_employee as $ht_employees)
+                                        @foreach ($ht_employee as $index => $ht_employees)
                                             <tr>
                                                 <td class="text-center">{{ $loop->iteration }}</td>
                                                 <td class="text-center">{{ $ht_employees->ktp }}</td>
@@ -151,11 +190,21 @@
                                                 <td class="text-center">{{ $ht_employees->date_of_joining }}</td>
                                                 <td class="text-center">{{ $ht_employees->family_count }}</td>
                                                 <td class="text-center">{{ $ht_employees->latest_period }}</td>
-                                                <td class="text-center">{{ $ht_employees->ticket_count }}</td>
+                                                <td id="hometrip-plafond-{{ $index }}" class="text-center">{{ $ht_employees->ticket_count }}</td>
                                                 <td class="text-center">
+                                                    <button id="hometrip-plafond-button-submit-{{ $index }}" class="btn btn-outline-warning" data-bs-toggle="modal" data-bs-target="#hometrip-plafond-edit" type="button" title="Adjust Plafond"
+                                                        data-index="{{ $index }}"
+                                                        data-admin-id="{{ auth()->user()->employee->id }}"
+                                                        data-employee-id="{{ $ht_employees->employee_id }}"
+                                                        data-employee-name="{{ $ht_employees->fullname }}"
+                                                        data-period="{{ $ht_employees->latest_period }}"
+                                                        data-quota="{{ $ht_employees->ticket_count }}"
+                                                    >
+                                                        <i class="ri-add-box-line"></i>
+                                                    </button>
                                                     <a href="{{ route('home-trip.detail', encrypt($ht_employees->employee_id)) }}"
-                                                        class="btn btn-outline-warning" title="Edit">
-                                                        <i class="ri-edit-box-line"></i>
+                                                        class="btn btn-outline-primary" title="View Detail">
+                                                        <i class="ri-eye-line"></i>
                                                     </a>
                                                 </td>
                                             </tr>
@@ -167,6 +216,109 @@
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="hometrip-plafond-import" tabindex="-1" aria-labelledby="hometrip-plafond-import-title" aria-hidden="true">
+        <div class="modal-dialog">
+            <form id="hometrip-plafond-import-form" method="POST" action="{{ route('home-trip.admin.import-plafond') }}">
+                @csrf
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="hometrip-plafond-import-title">Import Plafond</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" id="hometrip-plafond-import-input-admin-id" name="admin_id" value="{{ auth()->user()->employee->id }}">
+                        <div class="col-md-12 mb-2">
+                            <label class="form-label" for="file">Import File</label>
+                            <input id="hometrip-plafond-import-input-file" type="file" name="file" class="form-control" accept=".xlsx,.xls" required>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <a href="{{ route('home-trip.admin.import-plafond-template') }}" class="btn btn-primary">Download Template</a>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button id="hometrip-plafond-import-submit" type="submit" class="btn btn-primary" disabled>Submit</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="hometrip-plafond-add" tabindex="-1" aria-labelledby="hometrip-plafond-add-title" aria-hidden="true">
+        <div class="modal-dialog">
+            <form id="hometrip-plafond-add-form" method="POST" action="{{ route('home-trip.admin.add-plafond') }}">
+                @csrf
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="hometrip-plafond-add-title">Add Plafond</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" id="hometrip-plafond-add-input-admin-id" name="admin_id" value="{{ auth()->user()->employee->id }}">
+                        <div class="col-md-12 mb-3">
+                            <label class="form-label">Period</label>
+                            <select id="hometrip-plafond-add-input-period" name="period" class="form-select select2" required>
+                                <option value="">Select period...</option>
+                            </select>
+                        </div>
+                        <div class="col-md-12 mb-3">
+                            <label class="form-label">Employee</label>
+                            <select id="hometrip-plafond-add-input-employee-id" name="employee_id" class="form-select select2" disabled required>
+                                <option value="">Select employee...</option>
+                            </select>
+                        </div>
+                        <div class="col-md-12 mb-2">
+                            <label class="form-label">Quota</label>
+                            <input id="hometrip-plafond-add-input-quota" type="number" name="quota" class="form-control" step="1" min="0" disabled required>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button id="hometrip-plafond-add-submit" type="submit" class="btn btn-primary" disabled>Submit</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="hometrip-plafond-edit" tabindex="-1" aria-labelledby="hometrip-plafond-edit" aria-hidden="true">
+        <div class="modal-dialog" style="wid">
+            <form id="hometrip-plafond-edit-form" method="POST" action="{{ route('home-trip.admin.update-plafond') }}" enctype="multipart/form-data">
+                @csrf
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="hometrip-plafond-edit-title">Adjust Plafond</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row">
+                            <input id="hometrip-plafond-edit-input-data-index" type="hidden" name="hometrip-plafond-edit-input-data-index" disabled>
+                            <input id="hometrip-plafond-edit-input-admin-id" type="hidden" name="hometrip-plafond-edit-input-admin-id" disabled>
+                            <div class="col-md-12 mb-2">
+                                <label class="form-label" for="hometrip-plafond-edit-input-employee-id">Employee ID</label>
+                                <input id="hometrip-plafond-edit-input-employee-id" type="text" name="hometrip-plafond-edit-input-employee-id" class="form-control" disabled>
+                            </div>
+                            <div class="col-md-12 mb-2">
+                                <label class="form-label" for="hometrip-plafond-edit-input-employee-name">Employee Name</label>
+                                <input id="hometrip-plafond-edit-input-employee-name" type="text" name="hometrip-plafond-edit-input-employee-name" class="form-control" disabled>
+                            </div>
+                            <div class="col-md-12 mb-2">
+                                <label class="form-label" for="hometrip-plafond-edit-input-period">Period</label>
+                                <input id="hometrip-plafond-edit-input-period" type="text" name="hometrip-plafond-edit-input-period" class="form-control" disabled>
+                            </div>
+                            <div class="col-md-12 mb-2">
+                                <label class="form-label" for="hometrip-plafond-edit-input-quota">Quota</label>
+                                <input id="hometrip-plafond-edit-input-quota" type="number" name="hometrip-plafond-edit-input-quota" class="form-control" step="1" min="0" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button id="hometrip-plafond-edit-submit" type="submit" class="btn btn-primary">Submit</button>
+                    </div>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -266,5 +418,448 @@
             });
         }
         //script modal
+    </script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var modalElem = document.getElementById('hometrip-plafond-add');
+
+            const employeeSelect = $('#hometrip-plafond-add-input-employee-id');
+            const periodSelect = $('#hometrip-plafond-add-input-period');
+            const quotaInput = $('#hometrip-plafond-add-input-quota');
+            const submitButton = $('#hometrip-plafond-add-submit');
+
+            function resetForm() {
+                periodSelect.html('<option value="">Select Period...</option>').prop('disabled', true);
+                employeeSelect.html('<option value="">Select Employee...</option>').prop('disabled', true);
+                quotaInput.val('').prop('disabled', true);
+                submitButton.prop('disabled', true);
+            }
+
+            employeeSelect.select2({
+                theme: "bootstrap-5",
+                width: "100%",
+                templateResult: function(data) {
+                    if (!data.id) {
+                        return data.text;
+                    }
+
+                    const option = data.element;
+
+                    const errorMessage = $(option).data('error');
+                    if (errorMessage) {
+                        return $(`
+                            <div>
+                                <div>${data.text}</div>
+                                <small style="color: #dc3545;">
+                                    ${errorMessage}
+                                </small>
+                            </div>
+                        `);
+                    }
+
+                    return data.text;
+                }
+            });
+
+            modalElem.addEventListener('show.bs.modal', function (event) {
+                resetForm();
+
+                periodSelect.html('<option value="">Loading Period...</option>').prop('disabled', true);
+
+                var button = event.relatedTarget;
+                var dataAdminID = button.getAttribute('data-admin-id');
+
+                document.getElementById("hometrip-plafond-add-input-admin-id").value = dataAdminID;
+
+                $.ajax({
+                    url: "{{ route('home-trip.admin.get-eligible-periods') }}",
+                    type: 'GET',
+                    dataType: 'json',
+
+                    success: function (response) {
+                        periodSelect.empty();
+
+                        if (!response.status || !response.data || response.data.length === 0) {
+                            periodSelect.html('<option value="">No period available</option>');
+
+                            Swal.fire({
+                                icon: 'warning',
+                                title: 'No Eligible Period',
+                                text: 'Cannot add plafond because there are no eligible period available.'
+                            });
+
+                            return;
+                        }
+
+                        periodSelect.append('<option value="">Select Period...</option>');
+
+                        $.each(response.data, function (index, period) {
+                            periodSelect.append(`
+                                <option value="${period}">
+                                    ${period}
+                                </option>
+                            `);
+                        });
+
+                        periodSelect.prop('disabled', false);
+                    },
+
+                    error: function () {
+                        periodSelect.html('<option value="">Failed to load period</option>');
+
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'Failed to retrieve period list.'
+                        });
+                    }
+                });
+            });
+
+            periodSelect.on('change', function () {
+                const periodVal = $(this).val();
+
+                employeeSelect.html('<option value="">Loading Employee...</option>').prop('disabled', true);
+                quotaInput.val('').prop('disabled', true);
+                submitButton.prop('disabled', true);
+
+                if (!periodVal) {
+                    employeeSelect.html('<option value="">Select Employee...</option>');
+                    return;
+                }
+
+                $.ajax({
+                    url: "{{ route('home-trip.admin.get-eligible-employees', ['period' => ':period']) }}".replace(':period', encodeURIComponent(periodVal)),
+                    type: 'GET',
+                    dataType: 'json',
+
+                    success: function (response) {
+                        employeeSelect.empty();
+
+                        if (!response.status || !response.data || response.data.length === 0) {
+                            employeeSelect.html('<option value="">No Employee available</option>');
+
+                            Swal.fire({
+                                icon: 'warning',
+                                title: 'No Eligible Employee',
+                                text: 'Cannot add plafond because there are no eligible employees available for this period.'
+                            });
+
+                            return;
+                        }
+
+                        employeeSelect.append('<option value="">Select Employee...</option>');
+
+                        $.each(response.data, function (index, item) {
+                            if (!item.is_valid) {
+                                employeeSelect.append(`
+                                    <option value="${item.employee_id}" data-error="${item.error_message}" disabled>
+                                        ${item.employee_name} (${item.employee_id})
+                                    </option>
+                                `);
+                            } else {
+                                employeeSelect.append(`
+                                    <option value="${item.employee_id}">
+                                        ${item.employee_name} (${item.employee_id})
+                                    </option>
+                                `);
+                            }
+                        });
+
+                        employeeSelect.prop('disabled', false);
+                    },
+
+                    error: function () {
+                        employeeSelect.html('<option value="">Failed to load employee</option>');
+
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'Failed to retrieve employee list.'
+                        });
+                    }
+                });
+            });
+
+            employeeSelect.on('change', function () {
+                const employeeVal = $(this).val();
+
+                if (employeeVal) {
+                    quotaInput.prop('disabled', false);
+                    submitButton.prop('disabled', false);
+                } else {
+                    quotaInput.val('').prop('disabled', true);
+                    submitButton.prop('disabled', true);
+                }
+            });
+
+            modalElem.addEventListener('hidden.bs.modal', function () {
+                resetForm();
+            });
+
+            $('#hometrip-plafond-add-form').on('submit', function (e) {
+                e.preventDefault();
+
+                const form = $(this);
+                const submitButton = $('#hometrip-plafond-add-submit');
+                const dataAdminID = $('#hometrip-plafond-add-input-admin-id').val();
+                const dataEmployeeID = $('#hometrip-plafond-add-input-employee-id').val();
+                const dataPeriod = $('#hometrip-plafond-add-input-period').val();
+                const dataQuota = $('#hometrip-plafond-add-input-quota').val();
+
+                submitButton.prop('disabled', true).text('Processing...');
+
+                $.ajax({
+                    url: form.attr('action'),
+                    type: 'POST',
+                    data: {
+                        _token: $('meta[name="csrf-token"]').attr('content'),
+                        actor_id: dataAdminID,
+                        employee_id: dataEmployeeID,
+                        period: dataPeriod,
+                        quota: dataQuota
+                    },
+                    dataType: 'json',
+
+                    success: function (response) {
+                        if (response.status) {
+                            $('#hometrip-plafond-add').modal('hide');
+
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Success!',
+                                text: response.message || 'Plafond successfully added.',
+                                confirmButtonText: 'OK'
+                            }).then(() => {
+                                window.location.reload();
+                            });
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Failed!',
+                                text: response.message || 'Failed to add plafond.'
+                            });
+
+                            submitButton.prop('disabled', false).text('Submit');
+                        }
+                    },
+
+                    error: function (xhr) {
+                        let message = 'An error occurred while processing your request.';
+
+                        if (xhr.responseJSON) {
+                            if (xhr.responseJSON.message) {
+                                message = xhr.responseJSON.message;
+                            }
+
+                            if (xhr.responseJSON.errors) {
+                                message = Object.values(xhr.responseJSON.errors).flat().join('\n');
+                            }
+                        }
+
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error!',
+                            text: message
+                        });
+                    },
+
+                    complete: function () {
+                        submitButton.prop('disabled', false).text('Submit');
+                    }
+                });
+            });
+        });
+    </script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var modalElem = document.getElementById('hometrip-plafond-edit');
+
+            modalElem.addEventListener('show.bs.modal', function (event) {
+                var button = event.relatedTarget;
+                var dataIndex = button.getAttribute('data-index');
+                var dataAdminID = button.getAttribute('data-admin-id');
+                var dataEmployeeID = button.getAttribute('data-employee-id');
+                var dataEmployeeName = button.getAttribute('data-employee-name');
+                var dataPeriod = button.getAttribute('data-period');
+                var dataQuota = button.getAttribute('data-quota');
+
+                document.getElementById("hometrip-plafond-edit-input-data-index").value = dataIndex;
+                document.getElementById("hometrip-plafond-edit-input-admin-id").value = dataAdminID;
+                document.getElementById("hometrip-plafond-edit-input-employee-id").value = dataEmployeeID;
+                document.getElementById("hometrip-plafond-edit-input-employee-name").value = dataEmployeeName;
+                document.getElementById("hometrip-plafond-edit-input-period").value = dataPeriod;
+                document.getElementById("hometrip-plafond-edit-input-quota").value = dataQuota;
+            });
+
+            $('#hometrip-plafond-edit-form').on('submit', function (e) {
+                e.preventDefault();
+
+                const form = $(this);
+                const submitButton = $('#hometrip-plafond-edit-submit');
+                const dataIndex = $('#hometrip-plafond-edit-input-data-index').val();
+                const dataAdminID = $('#hometrip-plafond-edit-input-admin-id').val();
+                const dataEmployeeID = $('#hometrip-plafond-edit-input-employee-id').val();
+                const dataPeriod = $('#hometrip-plafond-edit-input-period').val();
+                const dataQuota = $('#hometrip-plafond-edit-input-quota').val();
+
+                submitButton.prop('disabled', true).text('Processing...');
+
+                $.ajax({
+                    url: form.attr('action'),
+                    type: 'POST',
+                    data: {
+                        _token: $('meta[name="csrf-token"]').attr('content'),
+                        actor_id: dataAdminID,
+                        employee_id: dataEmployeeID,
+                        period: dataPeriod,
+                        quota: dataQuota
+                    },
+                    dataType: 'json',
+
+                    success: function (response) {
+                        if (response.status) {
+                            $('#hometrip-plafond-edit').modal('hide');
+
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Success!',
+                                text: response.message || 'Plafond successfully adjusted.',
+                                confirmButtonText: 'OK'
+                            }).then(() => {
+                                $(`#hometrip-plafond-button-submit-${dataIndex}`).attr('data-quota', dataQuota);
+                                document.getElementById("hometrip-plafond-" + dataIndex).innerHTML = dataQuota;
+                            });
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Failed!',
+                                text: response.message || 'Failed to adjust plafond.'
+                            });
+
+                            submitButton.prop('disabled', false).text('Submit');
+                        }
+                    },
+
+                    error: function (xhr) {
+                        let message = 'An error occurred while processing your request.';
+
+                        if (xhr.responseJSON) {
+                            if (xhr.responseJSON.message) {
+                                message = xhr.responseJSON.message;
+                            }
+
+                            if (xhr.responseJSON.errors) {
+                                message = Object.values(xhr.responseJSON.errors).flat().join('\n');
+                            }
+                        }
+
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error!',
+                            text: message
+                        });
+                    },
+
+                    complete: function () {
+                        submitButton.prop('disabled', false).text('Submit');
+                    }
+                });
+            });
+        });
+    </script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            var modalElem = document.getElementById('hometrip-plafond-import');
+            const fileInput = $('#hometrip-plafond-import-input-file');
+            const submitButton = $('#hometrip-plafond-import-submit');
+
+            function resetForm() {
+                fileInput.val('');
+                submitButton.prop('disabled', true).text("Submit");
+            }
+
+            modalElem.addEventListener('show.bs.modal', function(event) {
+                resetForm();
+
+                var button = event.relatedTarget;
+                var dataAdminID = button.getAttribute('data-admin-id');
+
+                document.getElementById("hometrip-plafond-import-input-admin-id").value = dataAdminID;
+            });
+
+            modalElem.addEventListener('hidden.bs.modal', function() {
+                resetForm();
+            });
+
+            fileInput.on('change', function() {
+                submitButton.prop('disabled', !this.files.length);
+            });
+
+            $('#hometrip-plafond-import-form').on('submit', function(e) {
+                e.preventDefault();
+
+                const form = $(this);
+                const submitButton = $('#hometrip-plafond-import-submit');
+                const formData = new FormData(this);
+
+                formData.append('_token', $('meta[name="csrf-token"]').attr('content'));
+                formData.set('actor_id', $('#hometrip-plafond-import-input-admin-id').val());
+                submitButton.prop('disabled', true).text('Processing...');
+
+                $.ajax({
+                    url: form.attr('action'),
+                    type: 'POST',
+                    data: formData,
+                    processData: false,
+                    contentType: false,
+                    dataType: 'json',
+                    success: function(response) {
+                        if (response.status) {
+                            $('#hometrip-plafond-import').modal('hide');
+
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Success!',
+                                text: response.message || 'Plafond successfully imported.',
+                                confirmButtonText: 'OK'
+                            }).then(() => {
+                                window.location.reload();
+                            });
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Failed!',
+                                text: response.message || 'Failed to import plafond.'
+                            });
+                        }
+                    },
+                    error: function(xhr) {
+                        let message = 'An error occurred while processing your request.';
+
+                        if (xhr.responseJSON) {
+                            if (xhr.responseJSON.message) {
+                                message = xhr.responseJSON.message;
+                            }
+                            if (xhr.responseJSON.errors) {
+                                message = Object.values(xhr.responseJSON.errors).flat().join('\n');
+                            }
+                        }
+
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error!',
+                            text: message
+                        });
+                    },
+                    complete: function() {
+                        submitButton.prop('disabled', false).text('Submit');
+                    }
+                });
+            });
+        });
     </script>
 @endpush
