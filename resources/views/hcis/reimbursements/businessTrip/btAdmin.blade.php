@@ -89,6 +89,8 @@
                 <a href="{{ route('export.excel', [
                     'start-date' => request()->query('start-date'),
                     'end-date' => request()->query('end-date'),
+                    'company_code' => request()->query('company_code'),
+                    'destination' => request()->query('destination'),
                 ]) }}"
                     class="btn btn-outline-success rounded-pill btn-action">
                     <i class="bi bi-file-earmark-spreadsheet-fill"></i> Export to Excel
@@ -115,14 +117,26 @@
                             value="{{ request()->query('end-date') }}" disabled>
                     </div>
                     <div class="col-md-3">
-                        <label for="end-date" class="mb-2 mt-2">Costing Company:</label>
-                        <input type="date" id="end-date" name="end-date" class="form-control"
-                            value="{{ request()->query('company_code') }}" disabled>
+                        <label for="company_code" class="form-label">Costing Company:</label>
+                        <select class="form-select form-select-sm select2 select2-transport-hub" name="company_code" id="company_code">
+                            <option value="">--- Choose Costing Company ---</option>
+                            @foreach ($company_codes as $company_code)
+                                <option value="{{ $company_code }}">
+                                    {{ $company_code }}
+                                </option>
+                            @endforeach
+                        </select>
                     </div>
                     <div class="col-md-3">
-                        <label for="end-date" class="mb-2 mt-2">Destination:</label>
-                        <input type="date" id="end-date" name="end-date" class="form-control"
-                            value="{{ request()->query('destination') }}" disabled>
+                        <label for="destination" class="form-label">Destination:</label>
+                        <select class="form-select form-select-sm select2 select2-transport-hub" name="destination" id="destination">
+                            <option value="">--- Choose Destination ---</option>
+                            @foreach ($destinations as $destination)
+                                <option value="{{ $destination }}">
+                                    {{ $destination }}
+                                </option>
+                            @endforeach
+                        </select>
                     </div>
                     <div class="col-md-2 mt-2">
                         <button type="submit" class="btn btn-primary rounded-pill w-100">Find</button>
