@@ -438,9 +438,16 @@
                 submitButton.prop('disabled', true);
             }
 
+            periodSelect.select2({
+                theme: "bootstrap-5",
+                width: "100%",
+                dropdownParent: $('#hometrip-plafond-add'),
+            });
+
             employeeSelect.select2({
                 theme: "bootstrap-5",
                 width: "100%",
+                dropdownParent: $('#hometrip-plafond-add'),
                 templateResult: function(data) {
                     if (!data.id) {
                         return data.text;
