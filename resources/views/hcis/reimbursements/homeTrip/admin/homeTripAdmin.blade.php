@@ -473,7 +473,7 @@
                 document.getElementById("hometrip-plafond-add-input-admin-id").value = dataAdminID;
 
                 $.ajax({
-                    url: "{{ route('home-trip.admin.get-eligible-periods') }}",
+                    url: "{{ route('home-trip.admin.get-eligible-periods', [], false) }}",
                     type: 'GET',
                     dataType: 'json',
 
@@ -530,7 +530,7 @@
                 }
 
                 $.ajax({
-                    url: "{{ route('home-trip.admin.get-eligible-employees', ['period' => ':period']) }}".replace(':period', encodeURIComponent(periodVal)),
+                    url: "{{ route('home-trip.admin.get-eligible-employees', ['period' => ':period'], [], false) }}".replace(':period', encodeURIComponent(periodVal)),
                     type: 'GET',
                     dataType: 'json',
 
