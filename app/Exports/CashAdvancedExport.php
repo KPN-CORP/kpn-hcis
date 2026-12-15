@@ -28,6 +28,8 @@ class CashAdvancedExport implements
     protected $untilDate;
     protected $stat;
     protected $ca_status;
+    protected $filterDestination;
+    protected $filterCompanyCode;
     protected $permissionCompanies;
     protected $permissionGroupCompanies;
     protected $roles;
@@ -39,6 +41,8 @@ class CashAdvancedExport implements
         $untilDate,
         $stat,
         $ca_status,
+        $permissionCompanies,
+        $permissionGroupCompanies,
     ) {
         $this->startDate = $startDate;
         $this->endDate = $endDate;
@@ -46,6 +50,8 @@ class CashAdvancedExport implements
         $this->untilDate = $untilDate;
         $this->stat = $stat;
         $this->ca_status = $ca_status;
+        $this->permissionCompanies = $permissionCompanies;
+        $this->permissionGroupCompanies = $permissionGroupCompanies;
 
         $this->roles = Auth()->user()->roles;
 
@@ -82,6 +88,8 @@ class CashAdvancedExport implements
         $untilDate = $this->untilDate;
         $stat = $this->stat;
         $ca_status = $this->ca_status;
+        $filterDestination = $this->filterDestination;
+        $filterCompanyCode = $this->filterCompanyCode;
 
         foreach ($categories as $key => [$categoryNumber, $categoryName]) {
             // Menggunakan eager loading untuk mengoptimalkan pengambilan data dari relasi
@@ -310,6 +318,14 @@ class CashAdvancedExport implements
                 } else {
                     $categoryData->where("ca_transactions.total_ca", ">", 0);
                 }
+            }
+
+            if (!empty($filterDestination)) {
+                $categoryData->where("ca_transactions.destination", $filterDestination);
+            }
+
+            if (!empty($filterCompanyCode)) {
+                $categoryData->where("ca_transactions.contribution_level_code", $filterCompanyCode);
             }
 
             $categoryData = $categoryData->get();

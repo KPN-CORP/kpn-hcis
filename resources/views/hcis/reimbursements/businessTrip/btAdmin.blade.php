@@ -89,6 +89,8 @@
                 <a href="{{ route('export.excel', [
                     'start-date' => request()->query('start-date'),
                     'end-date' => request()->query('end-date'),
+                    'company_code' => request()->query('company_code'),
+                    'destination' => request()->query('destination'),
                 ]) }}"
                     class="btn btn-outline-success rounded-pill btn-action">
                     <i class="bi bi-file-earmark-spreadsheet-fill"></i> Export to Excel
@@ -104,15 +106,56 @@
                 <div class="row align-items-end">
                     <h3 class="card-title">SPPD Data</h3>
 
-                    <div class="col-md-5">
+                    <div class="col-md-2">
                         <label for="start-date" class="mb-2 mt-2">Departure Date:</label>
                         <input type="date" id="start-date" name="start-date" class="form-control"
                             value="{{ request()->query('start-date') }}" onchange="updateEndDate2()">
                     </div>
-                    <div class="col-md-5">
+                    <div class="col-md-2">
                         <label for="end-date" class="mb-2 mt-2">To:</label>
                         <input type="date" id="end-date" name="end-date" class="form-control"
                             value="{{ request()->query('end-date') }}" disabled>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="company_code" class="form-label">Costing Company:</label>
+                        <select class="form-select form-select-sm select2 select2-transport-hub" name="company_code" id="company_code">
+                            <option value="">--- Choose Costing Company ---</option>
+                            @foreach ($companies as $company)
+                                @if(request()->query('company_code') == $company->contribution_level_code)
+                                    <option value="{{ $company->contribution_level_code }}" selected>
+                                        {{ $company->contribution_level }} ({{ $company->contribution_level_code }})
+                                    </option>
+                                @else
+                                    <option value="{{ $company->contribution_level_code }}">
+                                        {{ $company->contribution_level }} ({{ $company->contribution_level_code }})
+                                    </option>
+                                @endif
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="destination" class="form-label">Destination:</label>
+                        <select class="form-select form-select-sm select2 select2-transport-hub" name="destination" id="destination">
+                            <option value="">--- Choose Destination ---</option>
+                            @php
+                                $isLocationSelected = false;
+                            @endphp
+                            @foreach ($locations as $location)
+                                @if(request()->query('destination') == $location->area)
+                                    @php
+                                        $isLocationSelected = true;
+                                    @endphp
+                                    <option value="{{ $location->area }}" selected>
+                                        {{ $location->area }}
+                                    </option>
+                                @else
+                                    <option value="{{ $location->area }}">
+                                        {{ $location->area }}
+                                    </option>
+                                @endif
+                            @endforeach
+                            <option value="others" {{ $isLocationSelected || empty(request()->query('destination')) ? "" : "selected"}}>Others</option>
+                        </select>
                     </div>
                     <div class="col-md-2 mt-2">
                         <button type="submit" class="btn btn-primary rounded-pill w-100">Find</button>
