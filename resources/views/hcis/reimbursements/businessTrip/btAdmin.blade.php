@@ -120,10 +120,16 @@
                         <label for="company_code" class="form-label">Costing Company:</label>
                         <select class="form-select form-select-sm select2 select2-transport-hub" name="company_code" id="company_code">
                             <option value="">--- Choose Costing Company ---</option>
-                            @foreach ($company_codes as $company_code)
-                                <option value="{{ $company_code }}">
-                                    {{ $company_code }}
-                                </option>
+                            @foreach ($companies as $company)
+                                @if(request()->query('company_code') == $company->contribution_level_code)
+                                    <option value="{{ $company->contribution_level_code }}" selected>
+                                        {{ $company->contribution_level }} ({{ $company->contribution_level_code }})
+                                    </option>
+                                @else
+                                    <option value="{{ $company->contribution_level_code }}">
+                                        {{ $company->contribution_level }} ({{ $company->contribution_level_code }})
+                                    </option>
+                                @endif
                             @endforeach
                         </select>
                     </div>
@@ -131,11 +137,24 @@
                         <label for="destination" class="form-label">Destination:</label>
                         <select class="form-select form-select-sm select2 select2-transport-hub" name="destination" id="destination">
                             <option value="">--- Choose Destination ---</option>
-                            @foreach ($destinations as $destination)
-                                <option value="{{ $destination }}">
-                                    {{ $destination }}
-                                </option>
+                            @php
+                                $isLocationSelected = false;
+                            @endphp
+                            @foreach ($locations as $location)
+                                @if(request()->query('destination') == $location->area)
+                                    @php
+                                        $isLocationSelected = true;
+                                    @endphp
+                                    <option value="{{ $location->area }}" selected>
+                                        {{ $location->area }}
+                                    </option>
+                                @else
+                                    <option value="{{ $location->area }}">
+                                        {{ $location->area }}
+                                    </option>
+                                @endif
                             @endforeach
+                            <option value="others" {{ $isLocationSelected || empty(request()->query('destination')) ? "" : "selected"}}>Others</option>
                         </select>
                     </div>
                     <div class="col-md-2 mt-2">
