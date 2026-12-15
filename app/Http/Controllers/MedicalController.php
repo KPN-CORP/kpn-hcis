@@ -506,7 +506,7 @@ class MedicalController extends Controller
             $formattedBalanceData[$balance->medical_type][$balance->period] =
                 number_format($balance->balance, 0, ',', '.');
 
-            if (empty($balancePeriod)) {
+            if (empty($balancePeriodLatest)) {
                 $balancePeriodLatest = $balance->period;
             }
         }
