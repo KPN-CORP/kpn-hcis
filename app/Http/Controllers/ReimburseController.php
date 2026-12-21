@@ -319,6 +319,8 @@ class ReimburseController extends Controller
             $request->has("ca_status") &&
             $request->get("ca_status") != "" &&
             $request->get("ca_status") != "-";
+        $filterDestination = $request->get("destination", "");
+        $filterCompanyCode = $request->get("company_code", "");
 
         // Tentukan apakah filter telah diaplikasikan
         $isFilterApplied =
@@ -396,6 +398,14 @@ class ReimburseController extends Controller
                 } elseif ($statusca === "ca") {
                     $query->where("total_ca", ">", 0);
                 }
+            }
+
+            if (!empty($filterDestination)) {
+                $query->where("destination", $filterDestination);
+            }
+
+            if (!empty($filterCompanyCode)) {
+                $query->where("contribution_level_code", $filterCompanyCode);
             }
 
             // Dapatkan hasil query
@@ -5963,6 +5973,8 @@ class ReimburseController extends Controller
         $untilDate = Carbon::parse($request->input("until_date"))->addDay();
         $stat = $request->input("stat");
         $ca_status = $request->input("ca_status");
+        $filterDestination = $request->input("destination", "");
+        $filterCompanyCode = $request->input("company_code", "");
         // dd($startDate, $endDate, $fromDate, $untilDate, $stat);
 
         return Excel::download(
@@ -5973,6 +5985,8 @@ class ReimburseController extends Controller
                 $untilDate,
                 $stat,
                 $ca_status,
+                $filterDestination,
+                $filterCompanyCode,
             ),
             "cash_advanced.xlsx",
         );
