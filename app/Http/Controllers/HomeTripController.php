@@ -253,8 +253,10 @@ class HomeTripController extends Controller
             ->get();
 
         $employeeInHomeTrip = HomeTrip::where('employee_id', $employee_id)
-            ->where('quota', '>', 0)
+            // ->where('quota', '>', 0)
             ->where('relation_type', '=', 'employee')
+            ->whereNull('deleted_at')
+            ->orderBy('period', 'desc')
             ->first();
 
         $hometripPeriod = '';
@@ -262,7 +264,12 @@ class HomeTripController extends Controller
 
         if ($employeeInHomeTrip) {
             $hometripPeriod = $employeeInHomeTrip->period ?? '';
-            $hometripPeriodRange = $employeeInHomeTrip->period_range ?? '';
+
+            if (!empty($hometripPeriod)) {
+                $hometripPeriodRange = $employeeInHomeTrip->period_range ?? $hometripPeriod . "/" . $hometripPeriod + 1;
+            } else {
+                $hometripPeriodRange = $employeeInHomeTrip->period_range ?? '';
+            }
         }
 
         return view('hcis.reimbursements.homeTrip.form.formHt', [
@@ -471,8 +478,10 @@ class HomeTripController extends Controller
         // dd($familyMembers);
         $employeeInHomeTrip = HomeTrip::where('employee_id', $employee_id)
             // ->where('period', $currentYear)
-            ->where('quota', '>', 0)
+            // ->where('quota', '>', 0)
             ->where('relation_type', '=', 'employee')
+            ->whereNull('deleted_at')
+            ->orderBy('period', 'desc')
             ->first();
 
         if (!$ticket) {
@@ -517,11 +526,19 @@ class HomeTripController extends Controller
         }
 
         if (empty($ticketPeriod) || !$ticketPeriod) {
-            $ticketPeriod = '';
+            if ($employeeInHomeTrip->period) {
+                $ticketPeriod = $employeeInHomeTrip->period;
+            } else {
+                $ticketPeriod = '';
+            }
         }
 
         if (empty($ticketPeriodRange) || !$ticketPeriodRange) {
-            $ticketPeriodRange = '';
+            if (!empty($ticketPeriod)) {
+                $ticketPeriodRange = $ticketPeriod . "/" . $ticketPeriod + 1;
+            } else {
+                $ticketPeriodRange = '';
+            }
         }
 
         // dd($AllMembers);
