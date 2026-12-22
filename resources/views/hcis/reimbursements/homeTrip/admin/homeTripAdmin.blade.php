@@ -151,7 +151,7 @@
                                                 <td class="text-center">{{ $ht_employees->date_of_joining }}</td>
                                                 <td class="text-center">{{ $ht_employees->family_count }}</td>
                                                 <td class="text-center">{{ $ht_employees->latest_period_range }}</td>
-                                                <td class="text-center">{{ $ht_employees->ticket_count }}</td>
+                                                <td id="hometrip-plafond-{{ $index }}" class="text-center">{{ $ht_employees->ticket_count }}</td>
                                                 <td class="text-center">
                                                     <a href="{{ route('home-trip.detail', encrypt($ht_employees->employee_id)) }}"
                                                         class="btn btn-outline-warning" title="Edit">
