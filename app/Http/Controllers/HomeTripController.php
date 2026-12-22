@@ -1056,8 +1056,15 @@ class HomeTripController extends Controller
                     ->whereNull("deleted_at")
                     ->orderBy('period', 'desc')
                     ->first();
-                $latestPeriod = $latestHT->period;
-                $latestPeriodRange = $latestHT->period_range;
+
+                $latestPeriod = null;
+                $latestPeriodRange = null;
+
+                if ($latestHT) {
+                    $latestPeriod = $latestHT->period;
+                    $latestPeriodRange = $latestHT->period_range;
+                }
+
                 $ht_employees->latest_period = $latestPeriod ? $latestPeriod : '-';
                 $ht_employees->latest_period_range = $latestPeriodRange ? $latestPeriodRange : ($latestPeriod ? $latestPeriod . "/" . ($latestPeriod + 1) : '-');
             }
