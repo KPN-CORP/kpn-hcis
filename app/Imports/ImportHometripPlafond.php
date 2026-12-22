@@ -73,7 +73,7 @@ class ImportHometripPlafond implements ToModel
             $errorMessage = "Quota tidak boleh minus.";
         }
 
-        $period = $row[3];
+        $period = trim(explode('/', $row[3])[0]);
         $periodNextYear = $period + 1;
         $periodRange = $period . "/" . $periodNextYear;
         $quota = $row[4];

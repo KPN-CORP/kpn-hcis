@@ -295,6 +295,7 @@
                         <div class="row">
                             <input id="hometrip-plafond-edit-input-data-index" type="hidden" name="hometrip-plafond-edit-input-data-index" disabled>
                             <input id="hometrip-plafond-edit-input-admin-id" type="hidden" name="hometrip-plafond-edit-input-admin-id" disabled>
+                            <input id="hometrip-plafond-edit-input-period" type="hidden" name="hometrip-plafond-edit-input-period" disabled>
                             <div class="col-md-12 mb-2">
                                 <label class="form-label" for="hometrip-plafond-edit-input-employee-id">Employee ID</label>
                                 <input id="hometrip-plafond-edit-input-employee-id" type="text" name="hometrip-plafond-edit-input-employee-id" class="form-control" disabled>
@@ -304,8 +305,8 @@
                                 <input id="hometrip-plafond-edit-input-employee-name" type="text" name="hometrip-plafond-edit-input-employee-name" class="form-control" disabled>
                             </div>
                             <div class="col-md-12 mb-2">
-                                <label class="form-label" for="hometrip-plafond-edit-input-period">Period</label>
-                                <input id="hometrip-plafond-edit-input-period" type="text" name="hometrip-plafond-edit-input-period" class="form-control" disabled>
+                                <label class="form-label" for="hometrip-plafond-edit-input-period-range">Period</label>
+                                <input id="hometrip-plafond-edit-input-period-range" type="text" name="hometrip-plafond-edit-input-period-range" class="form-control" disabled>
                             </div>
                             <div class="col-md-12 mb-2">
                                 <label class="form-label" for="hometrip-plafond-edit-input-quota">Quota</label>
@@ -502,9 +503,11 @@
                         periodSelect.append('<option value="">Select Period...</option>');
 
                         $.each(response.data, function (index, period) {
+                            const periodNextYear = Number(period) + 1;
+
                             periodSelect.append(`
                                 <option value="${period}">
-                                    ${period}
+                                    ${period}/${periodNextYear}
                                 </option>
                             `);
                         });
@@ -698,6 +701,7 @@
                 document.getElementById("hometrip-plafond-edit-input-employee-id").value = dataEmployeeID;
                 document.getElementById("hometrip-plafond-edit-input-employee-name").value = dataEmployeeName;
                 document.getElementById("hometrip-plafond-edit-input-period").value = dataPeriod;
+                document.getElementById("hometrip-plafond-edit-input-period-range").value = `${dataPeriod}/${Number(dataPeriod)+1}`;
                 document.getElementById("hometrip-plafond-edit-input-quota").value = dataQuota;
             });
 
