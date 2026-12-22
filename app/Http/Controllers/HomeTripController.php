@@ -1124,6 +1124,8 @@ class HomeTripController extends Controller
         $actorID = $req->actor_id ?: null;
         $employeeID = $req->employee_id ?: null;
         $period = $req->period ?: $currentYear;
+        $periodNextYear = $period + 1;
+        $periodRange = $period . "/" . $periodNextYear;
         $quota = $req->quota ?: 0;
 
         if (!$actorID) {
@@ -1177,7 +1179,8 @@ class HomeTripController extends Controller
             'quota' => $quota,
             'last_generate' => $formattedCurrentDate,
             'period' => $period,
-            'created_by' => $actorID
+            'created_by' => $actorID,
+            "period_range" => $periodRange
         ]);
 
         HomeTripPlanHistory::create([
@@ -1195,6 +1198,8 @@ class HomeTripController extends Controller
             'period_after' => $period,
             'last_generate_before' => $formattedCurrentDate,
             'last_generate_after' => $formattedCurrentDate,
+            'period_range_before' => $periodRange,
+            'period_range_after' => $periodRange,
             'created_by' => $actorID,
         ]);
 
@@ -1266,6 +1271,7 @@ class HomeTripController extends Controller
         $quotaBefore = $existingHomeTripPlan->quota;
         $periodBefore = $existingHomeTripPlan->period;
         $lastGenerateBefore = $existingHomeTripPlan->last_generate;
+        $periodRangeBefore = $existingHomeTripPlan->period_range;
 
         $existingHomeTripPlan->quota = $quota;
 
@@ -1286,6 +1292,8 @@ class HomeTripController extends Controller
             'period_after' => $existingHomeTripPlan->period,
             'last_generate_before' => $lastGenerateBefore,
             'last_generate_after' => $existingHomeTripPlan->last_generate,
+            'period_range_before' => $periodRangeBefore,
+            'period_range_after' => $existingHomeTripPlan->period_range,
             'created_by' => $actorID,
         ]);
 

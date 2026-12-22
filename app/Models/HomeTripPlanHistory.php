@@ -29,6 +29,8 @@ class HomeTripPlanHistory extends Model
         'period_after',
         'last_generate_before',
         'last_generate_after',
+        'period_range_before',
+        'period_range_after',
         'created_by',
         'created_at',
         'updated_at',
