@@ -73,7 +73,9 @@ class ImportHometripPlafond implements ToModel
             $errorMessage = "Quota tidak boleh minus.";
         }
 
-        $period = $row[3];
+        $period = trim(explode('/', $row[3])[0]);
+        $periodNextYear = $period + 1;
+        $periodRange = $period . "/" . $periodNextYear;
         $quota = $row[4];
 
         $employee = Employee::where("employee_id", $row[2])->first();
@@ -115,6 +117,7 @@ class ImportHometripPlafond implements ToModel
             'quota' => $quota,
             'last_generate' => $formattedCurrentDate,
             'period' => $period,
+            'period_range' => $periodRange,
             'created_by' => $actorID
         ]);
 
@@ -133,6 +136,8 @@ class ImportHometripPlafond implements ToModel
             'period_after' => $period,
             'last_generate_before' => $formattedCurrentDate,
             'last_generate_after' => $formattedCurrentDate,
+            'period_range_before' => $periodRange,
+            'period_range_after' => $periodRange,
             'created_by' => $actorID,
         ]);
 

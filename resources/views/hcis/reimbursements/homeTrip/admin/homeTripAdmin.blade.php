@@ -302,6 +302,7 @@
                         <div class="row">
                             <input id="hometrip-plafond-edit-input-data-index" type="hidden" name="hometrip-plafond-edit-input-data-index" disabled>
                             <input id="hometrip-plafond-edit-input-admin-id" type="hidden" name="hometrip-plafond-edit-input-admin-id" disabled>
+                            <input id="hometrip-plafond-edit-input-period" type="hidden" name="hometrip-plafond-edit-input-period" disabled>
                             <div class="col-md-12 mb-2">
                                 <label class="form-label" for="hometrip-plafond-edit-input-employee-id">Employee ID</label>
                                 <input id="hometrip-plafond-edit-input-employee-id" type="text" name="hometrip-plafond-edit-input-employee-id" class="form-control" disabled>
@@ -311,8 +312,8 @@
                                 <input id="hometrip-plafond-edit-input-employee-name" type="text" name="hometrip-plafond-edit-input-employee-name" class="form-control" disabled>
                             </div>
                             <div class="col-md-12 mb-2">
-                                <label class="form-label" for="hometrip-plafond-edit-input-period">Period</label>
-                                <input id="hometrip-plafond-edit-input-period" type="text" name="hometrip-plafond-edit-input-period" class="form-control" disabled>
+                                <label class="form-label" for="hometrip-plafond-edit-input-period-range">Period</label>
+                                <input id="hometrip-plafond-edit-input-period-range" type="text" name="hometrip-plafond-edit-input-period-range" class="form-control" disabled>
                             </div>
                             <div class="col-md-12 mb-2">
                                 <label class="form-label" for="hometrip-plafond-edit-input-quota">Quota</label>
@@ -443,9 +444,16 @@
                 submitButton.prop('disabled', true);
             }
 
+            periodSelect.select2({
+                theme: "bootstrap-5",
+                width: "100%",
+                dropdownParent: $('#hometrip-plafond-add'),
+            });
+
             employeeSelect.select2({
                 theme: "bootstrap-5",
                 width: "100%",
+                dropdownParent: $('#hometrip-plafond-add'),
                 templateResult: function(data) {
                     if (!data.id) {
                         return data.text;
@@ -480,7 +488,7 @@
                 document.getElementById("hometrip-plafond-add-input-admin-id").value = dataAdminID;
 
                 $.ajax({
-                    url: "{{ route('home-trip.admin.get-eligible-periods') }}",
+                    url: "{{ route('home-trip.admin.get-eligible-periods', [], false) }}",
                     type: 'GET',
                     dataType: 'json',
 
@@ -502,9 +510,11 @@
                         periodSelect.append('<option value="">Select Period...</option>');
 
                         $.each(response.data, function (index, period) {
+                            const periodNextYear = Number(period) + 1;
+
                             periodSelect.append(`
                                 <option value="${period}">
-                                    ${period}
+                                    ${period}/${periodNextYear}
                                 </option>
                             `);
                         });
@@ -537,7 +547,7 @@
                 }
 
                 $.ajax({
-                    url: "{{ route('home-trip.admin.get-eligible-employees', ['period' => ':period']) }}".replace(':period', encodeURIComponent(periodVal)),
+                    url: "{{ route('home-trip.admin.get-eligible-employees', ['period' => ':period'], [], false) }}".replace(':period', encodeURIComponent(periodVal)),
                     type: 'GET',
                     dataType: 'json',
 
@@ -698,6 +708,7 @@
                 document.getElementById("hometrip-plafond-edit-input-employee-id").value = dataEmployeeID;
                 document.getElementById("hometrip-plafond-edit-input-employee-name").value = dataEmployeeName;
                 document.getElementById("hometrip-plafond-edit-input-period").value = dataPeriod;
+                document.getElementById("hometrip-plafond-edit-input-period-range").value = `${dataPeriod}/${Number(dataPeriod)+1}`;
                 document.getElementById("hometrip-plafond-edit-input-quota").value = dataQuota;
             });
 
