@@ -949,10 +949,14 @@ class HomeTripController extends Controller
                     ->where('period', $currentYear)
                     ->sum('quota');
 
-                $latestPeriod = HomeTrip::where('employee_id', $ht_employees->employee_id)
+                $latestHT = HomeTrip::where('employee_id', $ht_employees->employee_id)
+                    ->whereNull("deleted_at")
                     ->orderBy('period', 'desc')
-                    ->value('period');
+                    ->first();
+                $latestPeriod = $latestHT->period;
+                $latestPeriodRange = $latestHT->period_range;
                 $ht_employees->latest_period = $latestPeriod ? $latestPeriod : '-';
+                $ht_employees->latest_period_range = $latestPeriodRange ? $latestPeriodRange : ($latestPeriod ? $latestPeriod . "/" . ($latestPeriod + 1) : '-');
             }
         }
 

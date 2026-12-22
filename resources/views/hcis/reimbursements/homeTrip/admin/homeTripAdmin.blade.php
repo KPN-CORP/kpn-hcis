@@ -73,7 +73,7 @@
                         </ol>
                     </div>
                     <a href="{{ route('reimbursements') }}" class="mb-2 mt-2 me-4 page-title"><i class="ri-arrow-left-circle-line"></i></a>
-                    <a href="{{ route('ticket.admin', ['tkt_type' => 'Cuti']) }}" class="mb-2 mt-2 btn btn-primary"> <i class="bi bi-file-earmark-post"></i> Report  </a>  
+                    <a href="{{ route('ticket.admin', ['tkt_type' => 'Cuti']) }}" class="mb-2 mt-2 btn btn-primary"> <i class="bi bi-file-earmark-post"></i> Report  </a>
                 </div>
             </div>
         </div>
@@ -150,7 +150,7 @@
                                                 <td class="text-center">{{ $ht_employees->fullname }}</td>
                                                 <td class="text-center">{{ $ht_employees->date_of_joining }}</td>
                                                 <td class="text-center">{{ $ht_employees->family_count }}</td>
-                                                <td class="text-center">{{ $ht_employees->latest_period }}</td>
+                                                <td class="text-center">{{ $ht_employees->latest_period_range }}</td>
                                                 <td class="text-center">{{ $ht_employees->ticket_count }}</td>
                                                 <td class="text-center">
                                                     <a href="{{ route('home-trip.detail', encrypt($ht_employees->employee_id)) }}"
