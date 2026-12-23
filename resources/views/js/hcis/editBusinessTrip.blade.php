@@ -1239,6 +1239,9 @@
     });
 
     //Ticket JS
+    // Keep in sync with the limit in SearchController::searchNik
+    const TICKET_EMPLOYEE_PAGE_SIZE = 30;
+
     function LuarKotaTicketInit() {
         let formTicketCount =
             document.querySelectorAll('[id^="ticket-form-"]').length || 1;
@@ -1580,6 +1583,52 @@
             </div>`;
         }
 
+        // Replaced by initializeAllSelect2() below: this version only ever loaded the first page,
+        // because the server does not return total_count.
+        // function initializeAllSelect2() {
+        //     $(".selection2").each(function() {
+        //         const $select = $(this);
+        //         if (!$select.data("select2")) {
+        //             const config = {
+        //                 theme: "bootstrap-5",
+        //                 width: "100%",
+        //                 minimumInputLength: 0, // Allow searching without any input
+        //                 allowClear: true, // Adds an "x" to clear the selection
+        //                 placeholder: "Please Select", // Placeholder text
+        //                 ajax: {
+        //                     url: "/search/name",
+        //                     dataType: "json",
+        //                     delay: 250,
+        //                     data: function(params) {
+        //                         return {
+        //                             searchTerm: params.term ||
+        //                                 "", // Send empty string if no search term
+        //                             page: params.page || 1,
+        //                         };
+        //                     },
+        //                     processResults: function(data, params) {
+        //                         params.page = params.page || 1;
+        //                         return {
+        //                             results: data.map(function(item) {
+        //                                 return {
+        //                                     id: item.ktp,
+        //                                     text: item.employee_id + " - " + item.fullname,
+        //                                 };
+        //                             }),
+        //                             pagination: {
+        //                                 more: params.page * 30 < data.total_count,
+        //                             },
+        //                         };
+        //                     },
+        //                     cache: true,
+        //                 },
+        //             };
+        //
+        //             $select.select2(config);
+        //         }
+        //     });
+        // }
+
         function initializeAllSelect2() {
             $(".selection2").each(function() {
                 const $select = $(this);
@@ -1611,7 +1660,7 @@
                                         };
                                     }),
                                     pagination: {
-                                        more: params.page * 30 < data.total_count,
+                                        more: data.length === TICKET_EMPLOYEE_PAGE_SIZE,
                                     },
                                 };
                             },
@@ -1996,6 +2045,52 @@
             </div>`;
         }
 
+        // Replaced by initializeAllSelect2DalamKota() below: this version only ever loaded the first page,
+        // because the server does not return total_count.
+        // function initializeAllSelect2DalamKota() {
+        //     $(".selection-dalam-kota2").each(function() {
+        //         const $select = $(this);
+        //         if (!$select.data("select2")) {
+        //             const config = {
+        //                 theme: "bootstrap-5",
+        //                 width: "100%",
+        //                 minimumInputLength: 0, // Allow searching without any input
+        //                 allowClear: true, // Adds an "x" to clear the selection
+        //                 placeholder: "Please Select", // Placeholder text
+        //                 ajax: {
+        //                     url: "/search/name",
+        //                     dataType: "json",
+        //                     delay: 250,
+        //                     data: function(params) {
+        //                         return {
+        //                             searchTerm: params.term ||
+        //                                 "", // Send empty string if no search term
+        //                             page: params.page || 1,
+        //                         };
+        //                     },
+        //                     processResults: function(data, params) {
+        //                         params.page = params.page || 1;
+        //                         return {
+        //                             results: data.map(function(item) {
+        //                                 return {
+        //                                     id: item.ktp,
+        //                                     text: item.employee_id + " - " + item.fullname,
+        //                                 };
+        //                             }),
+        //                             pagination: {
+        //                                 more: params.page * 30 < data.total_count,
+        //                             },
+        //                         };
+        //                     },
+        //                     cache: true,
+        //                 },
+        //             };
+        //
+        //             $select.select2(config);
+        //         }
+        //     });
+        // }
+
         function initializeAllSelect2DalamKota() {
             $(".selection-dalam-kota2").each(function() {
                 const $select = $(this);
@@ -2027,7 +2122,7 @@
                                         };
                                     }),
                                     pagination: {
-                                        more: params.page * 30 < data.total_count,
+                                        more: data.length === TICKET_EMPLOYEE_PAGE_SIZE,
                                     },
                                 };
                             },
