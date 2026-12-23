@@ -174,6 +174,10 @@ class ImportHometripPlafond implements ToModel
             return "This employee type (" . $employee->employee_type . ") is not eligible for hometrip";
         }
 
+        if (!$employee->is_eligible_for_hometrip) {
+            return "The employee \"Benefit In Kind - Home Trip\" is not eligible";
+        }
+
         if (empty($employee->homebase) || !$employee->homebase) {
             return "The employee homebase is empty";
         }
