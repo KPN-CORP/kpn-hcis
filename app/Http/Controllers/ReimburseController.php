@@ -7798,6 +7798,19 @@ class ReimburseController extends Controller
         }
     }
 
+    public function showETicket($filename)
+    {
+        $path = 'uploads/e-tickets/' . basename($filename);
+
+        if (!Storage::disk('public')->exists($path)) {
+            abort(404);
+        }
+
+        return response()->file(
+            Storage::disk('public')->path($path)
+        );
+    }
+
     public function exportTicketAdminExcel(Request $request)
     {
         $startDate = $request->input("start_date");

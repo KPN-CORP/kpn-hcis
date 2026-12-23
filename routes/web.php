@@ -689,6 +689,8 @@ Route::middleware("auth")->group(function () {
         ])->name("changeStatus.ticket.admin");
     });
 
+    Route::get('/ticket/e-ticket/{filename}', [ReimburseController::class, 'showETicket'])->name('ticket.e-ticket');
+
     // My Goals
     Route::get("/goals", [MyGoalController::class, "index"])->name("goals");
     Route::get("/goals/detail/{id}", [MyGoalController::class, "show"])->name(
