@@ -1375,7 +1375,7 @@ class HomeTripController extends Controller
         }
 
         if (!$employee->is_eligible_for_hometrip) {
-            return 'The employee "Benefit In Kind - Home Trip" is not eligible';
+            return "The employee Benefit In Kind - Home Trip is not eligible";
         }
 
         if (empty($employee->homebase) || !$employee->homebase) {
