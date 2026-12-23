@@ -191,7 +191,7 @@
                                                 <td class="text-center">{{ $ht_employees->homebase ?? "-" }}</td>
                                                 <td class="text-center">{{ $ht_employees->date_of_joining }}</td>
                                                 <td class="text-center">{{ $ht_employees->family_count }}</td>
-                                                <td class="text-center">{{ $ht_employees->latest_period }}</td>
+                                                <td class="text-center">{{ $ht_employees->latest_period_range }}</td>
                                                 <td id="hometrip-plafond-{{ $index }}" class="text-center">{{ $ht_employees->ticket_count }}</td>
                                                 <td class="text-center">
                                                     <button id="hometrip-plafond-button-submit-{{ $index }}" class="btn btn-outline-warning" data-bs-toggle="modal" data-bs-target="#hometrip-plafond-edit" type="button" title="Adjust Plafond"

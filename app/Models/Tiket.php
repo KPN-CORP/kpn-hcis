@@ -140,6 +140,8 @@ class Tiket extends Model
         'tkt_price',
         'manager_l1_id',
         'manager_l2_id',
+        'period',
+        'period_range'
     ];
     protected $table = 'tkt_transactions';
 

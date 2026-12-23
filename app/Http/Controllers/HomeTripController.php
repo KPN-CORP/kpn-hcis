@@ -74,7 +74,7 @@ class HomeTripController extends Controller
         $transactions = Tiket::whereIn('id', $latestTicketIds)
             ->where('jns_dinas_tkt', '=', 'Cuti')
             ->orderBy('created_at', 'desc')
-            ->select('id', 'no_tkt', 'np_tkt', 'type_tkt', 'jenis_tkt', 'dari_tkt', 'ke_tkt', 'approval_status', 'jns_dinas_tkt', 'user_id', 'no_sppd')
+            ->select('id', 'no_tkt', 'np_tkt', 'type_tkt', 'jenis_tkt', 'dari_tkt', 'ke_tkt', 'approval_status', 'jns_dinas_tkt', 'user_id', 'no_sppd', 'period', 'period_range')
             ->get();
 
         $tickets = Tiket::where('user_id', $user_id)
@@ -314,9 +314,24 @@ class HomeTripController extends Controller
             ->get();
 
         $employeeInHomeTrip = HomeTrip::where('employee_id', $employee_id)
-            ->where('quota', '>', 0)
+            // ->where('quota', '>', 0)
             ->where('relation_type', '=', 'employee')
+            ->whereNull('deleted_at')
+            ->orderBy('period', 'desc')
             ->first();
+
+        $hometripPeriod = '';
+        $hometripPeriodRange = '';
+
+        if ($employeeInHomeTrip) {
+            $hometripPeriod = $employeeInHomeTrip->period ?? '';
+
+            if (!empty($hometripPeriod)) {
+                $hometripPeriodRange = $employeeInHomeTrip->period_range ?? $hometripPeriod . "/" . $hometripPeriod + 1;
+            } else {
+                $hometripPeriodRange = $employeeInHomeTrip->period_range ?? '';
+            }
+        }
 
         $transportHubs = TransportHub::where("is_active", true);
 
@@ -341,6 +356,8 @@ class HomeTripController extends Controller
             'employee_data' => $employee_data,
             'employees' => $employees,
             'employee_name' => $employee_name,
+            'hometripPeriod' => $hometripPeriod,
+            'hometripPeriodRange' => $hometripPeriodRange,
             "transport_hubs" => $transportHubs,
         ]);
     }
@@ -445,6 +462,8 @@ class HomeTripController extends Controller
             $tiket->jns_dinas_tkt = 'Cuti';
             $tiket->tkt_only = 'Y';
             $tiket->no_sppd = '-';
+            $tiket->period = $request->period;
+            $tiket->period_range = $request->period_range;
 
             if (!empty($request->others_dari_tkt[$key])) {
                 $tiket->dari_tkt = $request->others_dari_tkt[$key];
@@ -542,8 +561,10 @@ class HomeTripController extends Controller
         // dd($familyMembers);
         $employeeInHomeTrip = HomeTrip::where('employee_id', $employee_id)
             // ->where('period', $currentYear)
-            ->where('quota', '>', 0)
+            // ->where('quota', '>', 0)
             ->where('relation_type', '=', 'employee')
+            ->whereNull('deleted_at')
+            ->orderBy('period', 'desc')
             ->first();
 
         if (!$ticket) {
@@ -554,9 +575,20 @@ class HomeTripController extends Controller
 
         $transactions = $tickets;
 
+        $ticketPeriod = '';
+        $ticketPeriodRange = '';
+
         $ticketData = [];
         $ticketCount = $tickets->count();
         foreach ($tickets as $index => $ticket) {
+            if (empty($ticketPeriod)) {
+                $ticketPeriod = $ticket->period;
+            }
+
+            if (empty($ticketPeriodRange)) {
+                $ticketPeriodRange = $ticket->period_range;
+            }
+
             $ticketData[] = [
                 'id' => $ticket->id,
                 'noktp_tkt' => $ticket->noktp_tkt,
@@ -576,6 +608,21 @@ class HomeTripController extends Controller
             ];
         }
 
+        if (empty($ticketPeriod) || !$ticketPeriod) {
+            if ($employeeInHomeTrip->period) {
+                $ticketPeriod = $employeeInHomeTrip->period;
+            } else {
+                $ticketPeriod = '';
+            }
+        }
+
+        if (empty($ticketPeriodRange) || !$ticketPeriodRange) {
+            if (!empty($ticketPeriod)) {
+                $ticketPeriodRange = $ticketPeriod . "/" . $ticketPeriod + 1;
+            } else {
+                $ticketPeriodRange = '';
+            }
+        }
         $transportHubs = TransportHub::where("is_active", true);
 
         if (in_array(strtolower($employee_data->group_company), [
@@ -603,6 +650,8 @@ class HomeTripController extends Controller
             'transactions' => $transactions,
             'ticketData' => $ticketData,
             'ticket' => $ticket,
+            'ticketPeriod' => $ticketPeriod,
+            'ticketPeriodRange' => $ticketPeriodRange,
             "transport_hubs" =>$transportHubs
         ]);
     }
@@ -736,6 +785,8 @@ class HomeTripController extends Controller
                     'jns_dinas_tkt' => 'Cuti',
                     'tkt_only' => 'Y',
                     'no_sppd' => '-',
+                    'period' => $request->period,
+                    'period_range' => $request->period_range,
                 ];
 
                 if (!empty($request->others_dari_tkt[$key])) {
@@ -1001,10 +1052,21 @@ class HomeTripController extends Controller
                     ->where('period', $currentYear)
                     ->sum('quota');
 
-                $latestPeriod = HomeTrip::where('employee_id', $ht_employees->employee_id)
+                $latestHT = HomeTrip::where('employee_id', $ht_employees->employee_id)
+                    ->whereNull("deleted_at")
                     ->orderBy('period', 'desc')
-                    ->value('period');
+                    ->first();
+
+                $latestPeriod = null;
+                $latestPeriodRange = null;
+
+                if ($latestHT) {
+                    $latestPeriod = $latestHT->period;
+                    $latestPeriodRange = $latestHT->period_range;
+                }
+
                 $ht_employees->latest_period = $latestPeriod ? $latestPeriod : '-';
+                $ht_employees->latest_period_range = $latestPeriodRange ? $latestPeriodRange : ($latestPeriod ? $latestPeriod . "/" . ($latestPeriod + 1) : '-');
             }
         }
 

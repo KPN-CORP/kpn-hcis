@@ -36,7 +36,8 @@
                             @csrf
                             @method('PUT')
                             <div class="row">
-                                <div class="col-md-5">
+                                <input type="hidden" name="period" id="period" value="{{ $ticketPeriod }}" class="form-control bg-light form-control-sm" readonly>
+                                <div class="col-md-4">
                                     <div class="mb-2">
                                         <label class="form-label" for="start">Name</label>
                                         <input type="text" name="name" id="name"
@@ -44,7 +45,7 @@
                                             class="form-control bg-light form-control-sm" readonly>
                                     </div>
                                 </div>
-                                <div class="col-md-5">
+                                <div class="col-md-4">
                                     <div class="mb-2">
                                         <label class="form-label" for="start">Unit</label>
                                         <input type="text" name="unit" id="unit"
@@ -57,6 +58,14 @@
                                         <label class="form-label" for="start">Grade</label>
                                         <input type="text" name="grade" id="grade"
                                             value="{{ $employee_data->job_level }}"
+                                            class="form-control bg-light form-control-sm" readonly>
+                                    </div>
+                                </div>
+                                <div class="col-md-2">
+                                    <div class="mb-2">
+                                        <label class="form-label" for="start">Period</label>
+                                        <input type="text" name="period_range" id="period_range"
+                                            value="{{ $ticketPeriodRange }}"
                                             class="form-control bg-light form-control-sm" readonly>
                                     </div>
                                 </div>
