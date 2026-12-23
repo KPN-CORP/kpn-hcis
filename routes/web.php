@@ -1205,9 +1205,18 @@ Route::middleware("auth")->group(function () {
         "homeTripPlafondImport",
     ])->name("home-trip.admin.import-plafond");
     Route::get("/home-trip/admin/import-plafond-template", function () {
+        $path = Storage::path("public/uploads/template_import_hometrip_plafond.xlsx");
+
         return response()->download(
-            Storage::path("public/uploads/template_import_hometrip_plafond.xlsx"),
+            $path,
+            'template_import_hometrip_plafond.xlsx',
+            [
+                'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+                'Pragma' => 'no-cache',
+                'Expires' => '0',
+            ]
         );
+    });
     })->name("home-trip.admin.import-plafond-template");
     // });
 
