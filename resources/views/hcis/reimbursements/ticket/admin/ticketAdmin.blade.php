@@ -274,20 +274,22 @@
                                             </td>
                                             <td class="text-center">
 
+                                                @php
+                                                    $eTicketFiles = collect($transaction->e_tickets ?? [])->map(function ($file) {
+                                                        return [
+                                                            'path' => $file,
+                                                            'url' => secure_asset('storage/' . $file),
+                                                        ];
+                                                    })->values();
+                                                @endphp
+
                                                 <button type="button" class="btn btn-sm btn-outline-success rounded-pill"
                                                     data-bs-toggle="modal" data-bs-target="#bookingModal"
                                                     data-no-id="{{ $transaction->id }}"
                                                     data-no-tkt="{{ $transaction->no_tkt }}"
                                                     data-booking-code="{{ $transaction->booking_code }}"
                                                     data-tkt-price="{{ $transaction->tkt_price }}"
-                                                    data-e-ticket-files='@json(
-                                                        collect($transaction->e_tickets ?? [])->map(function ($file) {
-                                                            return [
-                                                                "path" => $file,
-                                                                "url" => url("storage/" . $file, [], request()->isSecure())
-                                                            ];
-                                                        })->values()
-                                                    )'
+                                                    data-e-ticket-files="{{ $eTicketFiles->toJson() }}"
                                                 >
 
                                                     <i class="bi bi-ticket-perforated"></i>
