@@ -1182,14 +1182,15 @@ Route::middleware("auth")->group(function () {
             'uploads/template_import_hometrip_plafond.xlsx'
         );
 
-        return response()->json([
-            'message' => 'NEW ROUTE EXECUTED',
-            'path' => $path,
-            'exists' => file_exists($path),
-            'modified' => file_exists($path) ? filemtime($path) : null,
-            'size' => file_exists($path) ? filesize($path) : null,
-            'md5' => file_exists($path) ? md5_file($path) : null,
-        ]);
+        return response()->download(
+            $path,
+            'template_import_hometrip_plafond.xlsx',
+            [
+                'Cache-Control' => 'private, no-store, no-cache, must-revalidate, max-age=0',
+                'Pragma' => 'no-cache',
+                'Expires' => '0',
+            ]
+        );
     })->name("home-trip.admin.import-plafond-template");
     // });
 
