@@ -70,7 +70,7 @@
                 <h1 class="modal-title fs-5 text-white" id="bookingModalLabel">Booking Detail - <label id="book_no_tkt" style="font-weight: bold"></label></h1>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form method="POST" action="" id="bookingForm">@csrf
+            <form method="POST" action="" id="bookingForm" enctype="multipart/form-data">@csrf
                 <div class="modal-body">
                     <div class="row">
                         <div class="col-md-12 mb-2">
@@ -89,6 +89,28 @@
                                     onblur="removeFormatting(this)"
                                     placeholder="0">
                             </div>
+                        </div>
+                        <div class="col-md-12 mb-2">
+                            <label class="form-label" for="e_tickets">Upload E-tickets</label>
+
+                            <div id="current_e_tickets_container" class="mb-3" style="display: none;">
+                                <div id="current_e_tickets_list" class="d-flex flex-wrap gap-2"></div>
+                            </div>
+
+                            <div id="deleted_e_ticket_inputs"></div>
+
+                            <input
+                                type="file"
+                                class="form-control form-control-sm"
+                                name="e_tickets[]"
+                                id="e_tickets"
+                                accept=".pdf,.jpg,.jpeg,.png"
+                                multiple
+                            >
+
+                            <small class="text-muted">
+                                PDF, JPG, PNG (Maximum 2 MB per file)
+                            </small>
                         </div>
                         <input type="hidden" name="book_no_id" id="book_no_id">
                     </div>
@@ -293,6 +315,7 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         const bookingModal = document.getElementById('bookingModal');
+
         bookingModal.addEventListener('show.bs.modal', function (event) {
             // Tombol yang memicu modal
             const button = event.relatedTarget;
@@ -300,6 +323,7 @@
             const noTkt = button.getAttribute('data-no-tkt');
             const bookingCode = button.getAttribute('data-booking-code');
             const tktPrice = button.getAttribute('data-tkt-price');
+            const eTicketUrl = button.getAttribute('data-e-ticket-files');
 
             // Isi form modal dengan nilai dari tombol
             const bookNoTktLabel = document.getElementById('book_no_tkt');
@@ -313,8 +337,146 @@
             bookingCodeInput.value = bookingCode;
             bookingPriceInput.value = tktPrice;
 
+            // E-ticket sebelumnya
+            const eTicketInput = document.getElementById('e_tickets');
+            const eTicketContainer = document.getElementById('current_e_tickets_container');
+            const eTicketList = document.getElementById('current_e_tickets_list');
+            const deletedETicketInputs = document.getElementById('deleted_e_ticket_inputs');
+
+            eTicketInput.value = '';
+            eTicketList.innerHTML = '';
+            deletedETicketInputs.innerHTML = '';
+
+            let eTicketFiles = [];
+
+            try {
+                eTicketFiles = eTicketUrl ? JSON.parse(eTicketUrl) : [];
+            } catch (error) {
+                console.error(error);
+            }
+
+            if (eTicketFiles.length > 0) {
+                eTicketContainer.style.display = 'block';
+
+                eTicketFiles.forEach(function (file, index) {
+                    const fileUrl = file.url;
+                    const filePath = file.path;
+
+                    const extension = fileUrl.split('?')[0].split('.').pop().toLowerCase();
+
+                    const item = document.createElement('div');
+
+                    item.style.cssText = `
+                        width: 100px;
+                        text-align: center;
+                        position: relative;
+                    `;
+
+                    const link = document.createElement('a');
+                    link.href = fileUrl;
+                    link.target = '_blank';
+
+                    if (['jpg', 'jpeg', 'png', 'webp'].includes(extension)) {
+                        const img = document.createElement('img');
+
+                        img.src = fileUrl;
+                        img.alt = `E-ticket ${index + 1}`;
+
+                        img.style.cssText = `
+                            width: 100px;
+                            height: 100px;
+                            object-fit: cover;
+                            border: 1px solid #dee2e6;
+                            border-radius: 6px;
+                            cursor: pointer;
+                        `;
+
+                        link.appendChild(img);
+
+                    } else {
+                        const pdfIcon = document.createElement('div');
+
+                        pdfIcon.innerHTML = '<i class="ri-file-pdf-line"></i>';
+
+                        pdfIcon.style.cssText = `
+                            width: 100px;
+                            height: 100px;
+                            border: 1px solid #dee2e6;
+                            border-radius: 6px;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            background: #f8f9fa;
+                            font-size: 40px;
+                            color: #dc3545;
+                        `;
+
+                        link.appendChild(pdfIcon);
+                    }
+
+                    // Tombol hapus
+                    const deleteButton = document.createElement('button');
+
+                    deleteButton.type = 'button';
+                    deleteButton.innerHTML = '&times;';
+
+                    deleteButton.style.cssText = `
+                        position: absolute;
+                        top: -8px;
+                        right: -8px;
+                        width: 24px;
+                        height: 24px;
+                        border: none;
+                        border-radius: 50%;
+                        background: #dc3545;
+                        color: white;
+                        font-size: 18px;
+                        line-height: 20px;
+                        cursor: pointer;
+                        z-index: 2;
+                    `;
+
+                    deleteButton.addEventListener('click', function () {
+                        // Tandai file yang akan dihapus
+                        const input = document.createElement('input');
+
+                        input.type = 'hidden';
+                        input.name = 'e_ticket_remove[]';
+                        input.value = filePath;
+
+                        deletedETicketInputs.appendChild(input);
+
+                        // Hapus thumbnail dari tampilan
+                        item.remove();
+
+                        // Sembunyikan container jika sudah tidak ada file
+                        if (eTicketList.children.length === 0) {
+                            eTicketContainer.style.display = 'none';
+                        }
+                    });
+
+                    const fileName = document.createElement('div');
+
+                    fileName.textContent = `E-ticket ${index + 1}`;
+                    fileName.style.cssText = `
+                        font-size: 11px;
+                        margin-top: 5px;
+                        overflow-wrap: anywhere;
+                    `;
+
+                    item.appendChild(link);
+                    item.appendChild(deleteButton);
+                    item.appendChild(fileName);
+
+                    eTicketList.appendChild(item);
+                });
+
+            } else {
+                eTicketContainer.style.display = 'none';
+            }
+
             // Set action form dengan ID yang dinamis
-            bookingForm.action = `{{ url('/ticket/admin/booking') }}/${noId}`;
+            bookingForm.action = `${window.location.origin}/ticket/admin/booking/${noId}`;
         });
     });
 
@@ -401,24 +563,24 @@
                 if (approvalDataL1) {
                     const l1Approvals = filteredApprovals.filter(a => a.layer === 1);
                     if (l1Approvals.length > 0) {
-                        approvalDataL1.innerHTML = l1Approvals.map(approval => {  
-                            let alertClass = '';  
-                            // Menentukan kelas berdasarkan status approval  
-                            if (approval.approval_status === 'Request Revision') {  
-                                alertClass = 'alert alert-info';  
-                            } else if (approval.approval_status === 'Rejected') {  
-                                alertClass = 'alert alert-danger';  
-                            } else {  
-                                alertClass = 'border rounded'; // Kelas default untuk status lain  
-                            }  
+                        approvalDataL1.innerHTML = l1Approvals.map(approval => {
+                            let alertClass = '';
+                            // Menentukan kelas berdasarkan status approval
+                            if (approval.approval_status === 'Request Revision') {
+                                alertClass = 'alert alert-info';
+                            } else if (approval.approval_status === 'Rejected') {
+                                alertClass = 'alert alert-danger';
+                            } else {
+                                alertClass = 'border rounded'; // Kelas default untuk status lain
+                            }
 
-                            return `  
-                                <div class="${alertClass} p-2 mb-2">  
-                                    <strong>Status:</strong> ${approval.approval_status}<br>  
-                                    <strong>Approved By:</strong> ${approval.employee_id} ${approval.by_admin === 'T' ? '(Admin)' : ''}<br>  
-                                    <strong>Approved At:</strong> ${moment(approval.approved_at).format('DD-MMM-YY')}  
-                                </div>  
-                            `;  
+                            return `
+                                <div class="${alertClass} p-2 mb-2">
+                                    <strong>Status:</strong> ${approval.approval_status}<br>
+                                    <strong>Approved By:</strong> ${approval.employee_id} ${approval.by_admin === 'T' ? '(Admin)' : ''}<br>
+                                    <strong>Approved At:</strong> ${moment(approval.approved_at).format('DD-MMM-YY')}
+                                </div>
+                            `;
                         }).join('');
                     } else {
                         approvalDataL1.innerHTML = '<p class="text-muted">No L1 Request found</p>';
@@ -429,25 +591,25 @@
                 if (approvalDataL2) {
                     const l2Approvals = filteredApprovals.filter(a => a.layer === 2);
                     if (l2Approvals.length > 0) {
-                        approvalDataL2.innerHTML = l2Approvals.map(approval => {  
-                            let alertClass = '';  
-                            // Menentukan kelas berdasarkan status approval  
-                            if (approval.approval_status === 'Request Revision') {  
-                                alertClass = 'alert alert-info';  
-                            } else if (approval.approval_status === 'Rejected') {  
-                                alertClass = 'alert alert-danger';  
-                            } else {  
-                                alertClass = 'border rounded'; // Kelas default untuk status lain  
-                            }  
+                        approvalDataL2.innerHTML = l2Approvals.map(approval => {
+                            let alertClass = '';
+                            // Menentukan kelas berdasarkan status approval
+                            if (approval.approval_status === 'Request Revision') {
+                                alertClass = 'alert alert-info';
+                            } else if (approval.approval_status === 'Rejected') {
+                                alertClass = 'alert alert-danger';
+                            } else {
+                                alertClass = 'border rounded'; // Kelas default untuk status lain
+                            }
 
-                            return `  
-                                <div class="${alertClass} p-2 mb-2">  
-                                    <strong>Status:</strong> ${approval.approval_status}<br>  
-                                    <strong>Approved By:</strong> ${approval.employee_id} ${approval.by_admin === 'T' ? '(Admin)' : ''}<br>  
-                                    <strong>Approved At:</strong> ${moment(approval.approved_at).format('DD-MMM-YY')}  
-                                </div>  
-                            `;  
-                        }).join(''); 
+                            return `
+                                <div class="${alertClass} p-2 mb-2">
+                                    <strong>Status:</strong> ${approval.approval_status}<br>
+                                    <strong>Approved By:</strong> ${approval.employee_id} ${approval.by_admin === 'T' ? '(Admin)' : ''}<br>
+                                    <strong>Approved At:</strong> ${moment(approval.approved_at).format('DD-MMM-YY')}
+                                </div>
+                            `;
+                        }).join('');
                     } else {
                         approvalDataL2.innerHTML = '<p class="text-muted">No L2 Request found</p>';
                     }
