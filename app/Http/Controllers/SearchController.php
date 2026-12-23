@@ -12,18 +12,42 @@ use Illuminate\Support\Facades\DB;
 
 class SearchController extends Controller
 {
+    // Replaced by searchNik() below: this version could not find an employee by
+    // employee_id, included inactive employees, and stopped at 10 unsorted results.
+    // public function searchNik(Request $request)
+    // {
+    //     $searchTerm = $request->input('searchTerm');
+    //     $limit = 10; // Adjust as needed
+    //
+    //     $employees = Employee::select('ktp', 'fullname', 'employee_id')
+    //         ->where(function ($query) use ($searchTerm) {
+    //             $query->where('fullname', 'LIKE', '%' . $searchTerm . '%')
+    //                 ->orWhere('ktp', 'LIKE', '%' . $searchTerm . '%');
+    //         })
+    //         // ->where('employee_id', '!=', $request->input('employeeId')) // Exclude employee_id matching user_id
+    //         ->limit($limit) // Limit the number of results returned
+    //         ->get();
+    //
+    //     return response()->json($employees);
+    // }
+
     public function searchNik(Request $request)
     {
         $searchTerm = $request->input('searchTerm');
-        $limit = 10; // Adjust as needed
+        $page = max(1, (int) $request->input('page', 1));
+        $limit = 30; // Keep in sync with TICKET_EMPLOYEE_PAGE_SIZE in the business trip scripts
 
-        $employees = Employee::select('ktp', 'fullname', 'employee_id')
+        $employees = Employee::active()
+            ->select('ktp', 'fullname', 'employee_id')
             ->where(function ($query) use ($searchTerm) {
                 $query->where('fullname', 'LIKE', '%' . $searchTerm . '%')
-                    ->orWhere('ktp', 'LIKE', '%' . $searchTerm . '%');
+                    ->orWhere('ktp', 'LIKE', '%' . $searchTerm . '%')
+                    ->orWhere('employee_id', 'LIKE', '%' . $searchTerm . '%');
             })
             // ->where('employee_id', '!=', $request->input('employeeId')) // Exclude employee_id matching user_id
-            ->limit($limit) // Limit the number of results returned
+            ->orderBy('fullname')
+            ->orderBy('employee_id')
+            ->forPage($page, $limit)
             ->get();
 
         return response()->json($employees);
