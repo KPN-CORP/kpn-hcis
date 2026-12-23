@@ -97,7 +97,11 @@
 
         @if(in_array(strtolower(Auth::user()->employee->group_company), [
             "plantations",
-            "kpn plantations"
+            "kpn plantations",
+            "kpn corporation",
+            "property",
+            "cement",
+            "downstream"
         ]))
             @if(Auth::user()->employee->is_eligible_for_hometrip)
                 <div class="col">
