@@ -284,7 +284,7 @@
                                                         collect($transaction->e_tickets ?? [])->map(function ($file) {
                                                             return [
                                                                 "path" => $file,
-                                                                "url" => asset("storage/" . $file)
+                                                                "url" => url("storage/" . $file, [], request()->isSecure())
                                                             ];
                                                         })->values()
                                                     )'
