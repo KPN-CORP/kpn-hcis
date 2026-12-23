@@ -140,8 +140,14 @@ class Tiket extends Model
         'tkt_price',
         'manager_l1_id',
         'manager_l2_id',
+        'e_tickets'
     ];
+
     protected $table = 'tkt_transactions';
+
+    protected $casts = [
+        'e_tickets' => 'array',
+    ];
 
     public function getRouteKey()
     {

@@ -279,7 +279,16 @@
                                                     data-no-id="{{ $transaction->id }}"
                                                     data-no-tkt="{{ $transaction->no_tkt }}"
                                                     data-booking-code="{{ $transaction->booking_code }}"
-                                                    data-tkt-price="{{ $transaction->tkt_price }}">
+                                                    data-tkt-price="{{ $transaction->tkt_price }}"
+                                                    data-e-ticket-files='@json(
+                                                        collect($transaction->e_tickets ?? [])->map(function ($file) {
+                                                            return [
+                                                                "path" => $file,
+                                                                "url" => asset("storage/" . $file)
+                                                            ];
+                                                        })->values()
+                                                    )'
+                                                >
 
                                                     <i class="bi bi-ticket-perforated"></i>
                                                 </button>
