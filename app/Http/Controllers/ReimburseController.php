@@ -7569,6 +7569,7 @@ class ReimburseController extends Controller
                     "manager_l2_id",
                     "booking_code",
                     "tkt_price",
+                    "e_tickets"
                 )
                 ->get();
 
@@ -7717,21 +7718,78 @@ class ReimburseController extends Controller
         // Ambil tiket berdasarkan ID yang diterima
         $model = Tiket::where("id", $id)->firstOrFail();
         $no_tkt = $model->no_tkt;
-        $tickets = Tiket::where("no_tkt", $no_tkt)->with("businessTrip")->get();
+        $tickets = Tiket::where("no_tkt", $no_tkt)
+            ->with("businessTrip")
+            ->get();
 
-        // dd($tickets);
         // Jika tombol booking ticket ditekan
         if ($req->has("action_tkt_book")) {
+
             // Validasi input dari form
             $req->validate([
                 "booking_code" => "required|string|max:255",
                 "booking_price" => "required|numeric|min:0",
+                "e_tickets" => "nullable|array",
+                "e_tickets.*" => "file|mimes:pdf,jpg,jpeg,png|max:2048",
+                "e_ticket_remove" => "nullable|array",
+                "e_ticket_remove.*" => "string",
             ]);
+
+            $filesToDelete = [];
+            $filesToRemove = $req->input("e_ticket_remove", []);
 
             foreach ($tickets as $ticket) {
                 $ticket->booking_code = $req->input("booking_code");
                 $ticket->tkt_price = $req->input("booking_price");
+
+                // Ambil E-ticket sebelumnya
+                $existingFiles = $ticket->e_tickets ?? [];
+
+                // Hapus file yang dipilih admin
+                if (!empty($filesToRemove)) {
+                    foreach ($filesToRemove as $filePath) {
+                        if (in_array($filePath, $existingFiles)) {
+                            $existingFiles = array_values(
+                                array_diff($existingFiles, [$filePath])
+                            );
+
+                            $filesToDelete[] = $filePath;
+                        }
+                    }
+                }
+
+                // Upload E-ticket baru
+                if ($req->hasFile("e_tickets")) {
+                    foreach ($req->file("e_tickets") as $file) {
+
+                        $fileName = time() . '_' . uniqid() . '.' .
+                            $file->getClientOriginalExtension();
+
+                        $filePath = $file->storeAs(
+                            'uploads/e-tickets',
+                            $fileName,
+                            'public'
+                        );
+
+                        $existingFiles[] = $filePath;
+                    }
+                }
+
+                // Simpan E-ticket
+                $ticket->e_tickets = array_values($existingFiles);
+
                 $ticket->save();
+            }
+
+            // Hapus file fisik jika sudah tidak digunakan record lain
+            foreach (array_unique($filesToDelete) as $filePath) {
+
+                $isUsed = Tiket::whereJsonContains('e_tickets', $filePath)
+                    ->exists();
+
+                if (!$isUsed) {
+                    Storage::disk('public')->delete($filePath);
+                }
             }
 
             return redirect()

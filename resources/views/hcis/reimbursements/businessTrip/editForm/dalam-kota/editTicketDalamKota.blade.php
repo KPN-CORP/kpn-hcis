@@ -14,6 +14,7 @@
         ?>
         <div class="card bg-light shadow-none" id="ticket-form-dalam-kota-<?php echo $i; ?>" style="display: <?php echo $i <= $ticketCount ? 'block' : 'none'; ?>;">
             <div class="card-body">
+                <input type="hidden" name="id_tkt_dalam_kota[]" value="{{ $ticket['id'] ?? '' }}">
                 <div class="h5 text-uppercase text-primary">
                     <b>TICKET <?php echo $i; ?></b>
                 </div>
