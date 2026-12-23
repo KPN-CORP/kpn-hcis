@@ -1159,6 +1159,41 @@ Route::middleware("auth")->group(function () {
         HomeTripController::class,
         "homeTripAdminDetail",
     ])->name("home-trip.detail");
+    Route::get("/home-trip/admin/get-eligible-periods", [
+        HomeTripController::class,
+        "homeTripGetEligiblePeriods",
+    ])->name("home-trip.admin.get-eligible-periods");
+    Route::get("/home-trip/admin/get-eligible-employees/{period}", [
+        HomeTripController::class,
+        "homeTripGetEligibleEmployees",
+    ])->name("home-trip.admin.get-eligible-employees");
+    Route::post("/home-trip/admin/add-plafond", [
+        HomeTripController::class,
+        "homeTripPlafondAdd",
+    ])->name("home-trip.admin.add-plafond");
+    Route::post("/home-trip/admin/update-plafond", [
+        HomeTripController::class,
+        "homeTripPlafondUpdate",
+    ])->name("home-trip.admin.update-plafond");
+    Route::post("/home-trip/admin/import-plafond", [
+        HomeTripController::class,
+        "homeTripPlafondImport",
+    ])->name("home-trip.admin.import-plafond");
+    Route::get("/home-trip/admin/import-plafond-template", function () {
+        $path = Storage::disk('public')->path(
+            'uploads/template_import_hometrip_plafond.xlsx'
+        );
+
+        return response()->download(
+            $path,
+            'template_import_hometrip_plafond.xlsx',
+            [
+                'Cache-Control' => 'private, no-store, no-cache, must-revalidate, max-age=0',
+                'Pragma' => 'no-cache',
+                'Expires' => '0',
+            ]
+        );
+    })->name("home-trip.admin.import-plafond-template");
     // });
 
     //Home Trip

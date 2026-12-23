@@ -60,7 +60,8 @@ class Employee extends Model
         'bank_account_number',
         'bank_account_name',
         'direct_reportees_employee_id',
-        'old_employee_id_(rehired)'
+        'old_employee_id_(rehired)',
+        'is_eligible_for_hometrip'
     ];
 
     protected $keyType = 'string';
