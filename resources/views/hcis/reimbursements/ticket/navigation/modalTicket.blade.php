@@ -476,7 +476,7 @@
             }
 
             // Set action form dengan ID yang dinamis
-            bookingForm.action = `{{ url('/ticket/admin/booking') }}/${noId}`;
+            bookingForm.action = `${window.location.origin}/ticket/admin/booking/${noId}`;
         });
     });
 
