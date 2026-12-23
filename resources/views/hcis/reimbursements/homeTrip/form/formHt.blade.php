@@ -34,7 +34,8 @@
                         <form id="btEditForm" method="post" action="{{ route('home-trip-form.post') }}">
                             @csrf
                             <div class="row">
-                                <div class="col-md-5">
+                                <input type="hidden" name="period" id="period" value="{{ $hometripPeriod }}" class="form-control bg-light form-control-sm" readonly>
+                                <div class="col-md-4">
                                     <div class="mb-2">
                                         <label class="form-label" for="start">Name</label>
                                         <input type="text" name="name" id="name"
@@ -42,7 +43,7 @@
                                             class="form-control bg-light form-control-sm" readonly>
                                     </div>
                                 </div>
-                                <div class="col-md-5">
+                                <div class="col-md-4">
                                     <div class="mb-2">
                                         <label class="form-label" for="start">Unit</label>
                                         <input type="text" name="unit" id="unit"
@@ -55,6 +56,14 @@
                                         <label class="form-label" for="start">Grade</label>
                                         <input type="text" name="grade" id="grade"
                                             value="{{ $employee_data->job_level }}"
+                                            class="form-control bg-light form-control-sm" readonly>
+                                    </div>
+                                </div>
+                                <div class="col-md-2">
+                                    <div class="mb-2">
+                                        <label class="form-label" for="start">Period</label>
+                                        <input type="text" name="period_range" id="period_range"
+                                            value="{{ $hometripPeriodRange }}"
                                             class="form-control bg-light form-control-sm" readonly>
                                     </div>
                                 </div>
@@ -101,39 +110,96 @@
                                                             oninput="if(this.value.length > 16) this.value = this.value.slice(0, 16);">
                                                     </div>
                                                 </div>
-                                                <div class="col-md-4 mb-2">
-                                                    <label class="form-label"
-                                                        for="jenis_tkt_<?php echo $i; ?>">Transportation
-                                                        Type</label>
-                                                    <div class="input-group">
-                                                        <select class="form-select form-select-sm" name="jenis_tkt[]"
-                                                            id="jenis_tkt_<?php echo $i; ?>" required>
-                                                            <option value="">Select Transportation Type</option>
-                                                            <option value="Train">Train</option>
-                                                            <option value="Bus">Bus</option>
-                                                            <option value="Airplane">Airplane</option>
-                                                            <option value="Car">Car</option>
-                                                            <option value="Ferry">Ferry</option>
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                            </div>
 
+                                                @if (auth()->check() && auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+                                                    "downstream",
+                                                    "plantations",
+                                                    "kpn plantations"
+                                                ]))
+                                                    <div class="col-md-4 mb-2">
+                                                        <label class="form-label" for="jenis_tkt_<?php echo $i; ?>">Transportation Type</label>
+                                                        <div class="input-group">
+                                                            <select class="form-select form-select-sm select2" name="jenis_tkt[]" id="jenis_tkt_<?php echo $i; ?>" onchange="filterTransportHubByType(this)" required>
+                                                                <option value="">Select Transportation Type</option>
+                                                                <option value="Train">Train</option>
+                                                                <option value="Airplane">Airplane</option>
+                                                                <option value="Ferry">Ferry</option>
+                                                            </select>
+                                                        </div>
+                                                    </div>
+                                                @else
+                                                    <div class="col-md-4 mb-2">
+                                                        <label class="form-label" for="jenis_tkt_<?php echo $i; ?>">Transportation Type</label>
+                                                        <div class="input-group">
+                                                            <select class="form-select form-select-sm" name="jenis_tkt[]" id="jenis_tkt_<?php echo $i; ?>" required>
+                                                                <option value="">Select Transportation Type</option>
+                                                                <option value="Train">Train</option>
+                                                                <option value="Bus">Bus</option>
+                                                                <option value="Airplane">Airplane</option>
+                                                                <option value="Car">Car</option>
+                                                                <option value="Ferry">Ferry</option>
+                                                            </select>
+                                                        </div>
+                                                    </div>
+                                                @endif
+
+                                            </div>
                                             <div class="row">
-                                                <div class="col-md-5 mb-2">
-                                                    <label class="form-label">From</label>
-                                                    <div class="input-group">
-                                                        <input class="form-control form-control-sm" name="dari_tkt[]"
-                                                            type="text" placeholder="ex. Yogyakarta (YIA)" required>
+
+                                                @if (auth()->check() && auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+                                                    "downstream",
+                                                    "plantations",
+                                                    "kpn plantations"
+                                                ]))
+                                                    <div class="col-md-5 mb-2">
+                                                        <label for="dari_tkt" class="form-label">From</label>
+                                                        <select class="form-select form-select-sm select2 select2-transport-hub" name="dari_tkt[]" id="dari_tkt" onchange="DariTiketToggleOthers()" required>
+                                                            <option value="">--- Choose Location ---</option>
+                                                            @foreach ($transport_hubs as $transport_hub)
+                                                                <option value="{{ $transport_hub }}">
+                                                                    {{ $transport_hub }}
+                                                                </option>
+                                                            @endforeach
+                                                            <option value="Others">Others</option>
+                                                        </select>
+                                                        <div class="row">
+                                                            <div class="">
+                                                                <input type="text" name="others_dari_tkt[]" id="others_dari_tkt" class="form-control form-control-sm mt-2" placeholder="ex: Yogyakarta (YIA)" value="" style="display: none;">
+                                                            </div>
+                                                        </div>
                                                     </div>
-                                                </div>
-                                                <div class="col-md-5 mb-2">
-                                                    <label class="form-label">To</label>
-                                                    <div class="input-group">
-                                                        <input class="form-control form-control-sm" name="ke_tkt[]"
-                                                            type="text" placeholder="ex. Jakarta (CGK)" required>
+                                                    <div class="col-md-5 mb-2">
+                                                        <label for="ke_tkt" class="form-label">To</label>
+                                                        <select class="form-select form-select-sm select2 select2-transport-hub" name="ke_tkt[]" id="ke_tkt" onchange="KeTiketToggleOthers()" required>
+                                                            <option value="">--- Choose Location ---</option>
+                                                            @foreach ($transport_hubs as $transport_hub)
+                                                                <option value="{{ $transport_hub }}">
+                                                                    {{ $transport_hub }}
+                                                                </option>
+                                                            @endforeach
+                                                            <option value="Others">Others</option>
+                                                        </select>
+                                                        <div class="row">
+                                                            <div class="">
+                                                                <input type="text" name="others_ke_tkt[]" id="others_ke_tkt" class="form-control form-control-sm mt-2" placeholder="ex: Jakarta (CGK)" value="" style="display: none;">
+                                                            </div>
+                                                        </div>
                                                     </div>
-                                                </div>
+                                                @else
+                                                    <div class="col-md-5 mb-2">
+                                                        <label class="form-label">From</label>
+                                                        <div class="input-group">
+                                                            <input class="form-control form-control-sm" name="dari_tkt[]" type="text" placeholder="ex. Yogyakarta (YIA)" required>
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-md-5 mb-2">
+                                                        <label class="form-label">To</label>
+                                                        <div class="input-group">
+                                                            <input class="form-control form-control-sm" name="ke_tkt[]" type="text" placeholder="ex. Jakarta (CGK)" required>
+                                                        </div>
+                                                    </div>
+                                                @endif
+
                                                 <div class="col-md-2 mb-2">
                                                     <label for="type_tkt_<?php echo $i; ?>" class="form-label">Ticket
                                                         Type</label>
@@ -227,6 +293,8 @@
             </div>
         </div>
     </div>
+
+    @include('js.hcis.common.transportHub')
 
     <script>
         document.addEventListener('DOMContentLoaded', function() {
@@ -425,6 +493,7 @@
                     toggleRequiredAttributes(addedForm, true); // Making all fields required by default
                     updateFormNumbers();
                     initializeAllSelect2();
+                    initializeTransportSelect2();
                 } else {
                     Swal.fire({
                         title: "Warning!",
@@ -551,35 +620,97 @@
                             <input type="number" name="noktp_tkt[]" id="noktp_tkt_${formNumber}" class="form-control form-control-sm" required placeholder="No KTP" oninput="if(this.value.length > 16) this.value = this.value.slice(0, 16);">
                         </div>
                     </div>
-                     <div class="col-md-4 mb-2">
-                        <label class="form-label" for="jenis_tkt_${formNumber}">Transportation Type</label>
-                        <div class="input-group">
-                            <select class="form-select form-select-sm" name="jenis_tkt[]" id="jenis_tkt_${formNumber}" required>
-                                <option value="">Select Transportation Type</option>
-                                <option value="Train">Train</option>
-                                <option value="Bus">Bus</option>
-                                <option value="Airplane">Airplane</option>
-                                <option value="Car">Car</option>
-                                <option value="Ferry">Ferry</option>
-                            </select>
-                        </div>
-                    </div>
-                </div>
 
+                    @if (auth()->check() && auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+                        "downstream",
+                        "plantations",
+                        "kpn plantations"
+                    ]))
+                        <div class="col-md-4 mb-2">
+                            <label class="form-label" for="jenis_tkt_${formNumber}">Transportation Type</label>
+                            <div class="input-group">
+                                <select class="form-select form-select-sm select2" name="jenis_tkt[]" id="jenis_tkt_${formNumber}" onchange="filterTransportHubByType(this)">
+                                    <option value="">Select Transportation Type</option>
+                                    <option value="Train">Train</option>
+                                    <option value="Airplane">Airplane</option>
+                                    <option value="Ferry">Ferry</option>
+                                </select>
+                            </div>
+                        </div>
+                    @else
+                        <div class="col-md-4 mb-2">
+                            <label class="form-label" for="jenis_tkt_${formNumber}">Transportation Type</label>
+                            <div class="input-group">
+                                <select class="form-select form-select-sm" name="jenis_tkt[]" id="jenis_tkt_${formNumber}" required>
+                                    <option value="">Select Transportation Type</option>
+                                    <option value="Train">Train</option>
+                                    <option value="Bus">Bus</option>
+                                    <option value="Airplane">Airplane</option>
+                                    <option value="Car">Car</option>
+                                    <option value="Ferry">Ferry</option>
+                                </select>
+                            </div>
+                        </div>
+                    @endif
+
+                </div>
                 <div class="row">
-                    <div class="col-md-5 mb-2">
-                        <label class="form-label">From</label>
-                        <div class="input-group">
-                            <input class="form-control form-control-sm" name="dari_tkt[]" type="text" placeholder="ex. Yogyakarta (YIA)" required>
+
+                    @if (auth()->check() && auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+                        "downstream",
+                        "plantations",
+                        "kpn plantations"
+                    ]))
+                        <div class="col-md-5 mb-2">
+                            <label for="dari_tkt" class="form-label">From</label>
+                            <select class="form-select form-select-sm select2 select2-transport-hub" name="dari_tkt[]" id="dari_tkt" onchange="DariTiketToggleOthers()" required>
+                                <option value="">--- Choose Location ---</option>
+                                @foreach ($transport_hubs as $transport_hub)
+                                    <option value="{{ $transport_hub }}">
+                                        {{ $transport_hub }}
+                                    </option>
+                                @endforeach
+                                <option value="Others">Others</option>
+                            </select>
+                            <div class="row">
+                                <div class="">
+                                    <input type="text" name="others_dari_tkt[]" id="others_dari_tkt" class="form-control form-control-sm mt-2" placeholder="ex: Yogyakarta (YIA)" value="" style="display: none;">
+                                </div>
+                            </div>
                         </div>
-                    </div>
-                    <div class="col-md-5 mb-2">
-                        <label class="form-label">To</label>
-                        <div class="input-group">
-                            <input class="form-control form-control-sm" name="ke_tkt[]" type="text" placeholder="ex. Jakarta (CGK)" required>
+                        <div class="col-md-5 mb-2">
+                            <label for="ke_tkt" class="form-label">To</label>
+                            <select class="form-select form-select-sm select2 select2-transport-hub" name="ke_tkt[]" id="ke_tkt" onchange="keTiketToggleOthers()" required>
+                                <option value="">--- Choose Location ---</option>
+                                @foreach ($transport_hubs as $transport_hub)
+                                    <option value="{{ $transport_hub }}">
+                                        {{ $transport_hub }}
+                                    </option>
+                                @endforeach
+                                <option value="Others">Others</option>
+                            </select>
+                            <div class="row">
+                                <div class="">
+                                    <input type="text" name="others_ke_tkt[]" id="others_ke_tkt" class="form-control form-control-sm mt-2" placeholder="ex: Jakarta (CGK)" value="" style="display: none;">
+                                </div>
+                            </div>
                         </div>
-                    </div>
-                      <div class="col-md-2 mb-2">
+                    @else
+                        <div class="col-md-5 mb-2">
+                            <label class="form-label">From</label>
+                            <div class="input-group">
+                                <input class="form-control form-control-sm" name="dari_tkt[]" type="text" placeholder="ex. Yogyakarta (YIA)" required>
+                            </div>
+                        </div>
+                        <div class="col-md-5 mb-2">
+                            <label class="form-label">To</label>
+                            <div class="input-group">
+                                <input class="form-control form-control-sm" name="ke_tkt[]" type="text" placeholder="ex. Jakarta (CGK)" required>
+                            </div>
+                        </div>
+                    @endif
+
+                    <div class="col-md-2 mb-2">
                         <label for="type_tkt_${formNumber}" class="form-label">Ticket Type</label>
                         <select class="form-select form-select-sm" name="type_tkt[]" required>
                             <option value="One Way" selected>One Way</option>
@@ -636,4 +767,97 @@
 
         });
     </script>
+
+    @if (auth()->check() && auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+        "downstream",
+        "plantations",
+        "kpn plantations"
+    ]))
+        <script>
+            $(document).ready(function () {
+                if ($('#dari_tkt').length && $.fn.select2) {
+                    $('#dari_tkt').select2({
+                        width: '100%',
+                        theme: 'bootstrap-5',
+                        matcher: function (params, data) {
+                            if ($.trim(params.term) === '') {
+                                return data;
+                            }
+                            if (data.text === 'Others') {
+                                return data;
+                            }
+                            if (data.text.toLowerCase().indexOf(params.term.toLowerCase()) > -1) {
+                                return data;
+                            }
+                            return null;
+                        }
+                    });
+                }
+
+                if ($('#ke_tkt').length && $.fn.select2) {
+                    $('#ke_tkt').select2({
+                        width: '100%',
+                        theme: 'bootstrap-5',
+                        matcher: function (params, data) {
+                            if ($.trim(params.term) === '') {
+                                return data;
+                            }
+                            if (data.text === 'Others') {
+                                return data;
+                            }
+                            if (data.text.toLowerCase().indexOf(params.term.toLowerCase()) > -1) {
+                                return data;
+                            }
+                            return null;
+                        }
+                    });
+                }
+            });
+
+            function DariTiketToggleOthers() {
+                var selectElem = document.getElementById("dari_tkt");
+                var othersSelectElem = document.getElementById("others_dari_tkt");
+
+                if (selectElem.value === "Others") {
+                    othersSelectElem.style.display = "block";
+                } else {
+                    othersSelectElem.style.display = "none";
+                    othersSelectElem.value = "";
+                }
+            }
+
+            function KeTiketToggleOthers() {
+                var selectElem = document.getElementById("ke_tkt");
+                var othersSelectElem = document.getElementById("others_ke_tkt");
+
+                if (selectElem.value === "Others") {
+                    othersSelectElem.style.display = "block";
+                } else {
+                    othersSelectElem.style.display = "none";
+                    othersSelectElem.value = "";
+                }
+            }
+
+            function initializeTransportSelect2(container) {
+                $(".select2-transport-hub").each(function() {
+                    const $select = $(this);
+
+                    if (!$select.data("select2")) {
+                        $select.select2({
+                            theme: "bootstrap-5",
+                            width: "100%",
+                            minimumInputLength: 0,
+                            allowClear: false
+                        });
+                    }
+                });
+            }
+        </script>
+    @else
+        <script>
+            function initializeTransportSelect2(container) {
+                return;
+            }
+        </script>
+    @endif
 @endsection
