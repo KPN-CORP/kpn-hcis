@@ -1184,7 +1184,7 @@ Route::middleware("auth")->group(function () {
 
         return response()->download(
             $path,
-            'template_import_hometrip_plafond_' . time() . '.xlsx',
+            'template_import_hometrip_plafond.xlsx',
             [
                 'Cache-Control' => 'private, no-store, no-cache, must-revalidate, max-age=0',
                 'Pragma' => 'no-cache',
