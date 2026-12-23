@@ -278,7 +278,7 @@
                                                     $eTicketFiles = collect($transaction->e_tickets ?? [])->map(function ($file) {
                                                         return [
                                                             'path' => $file,
-                                                            'url' => secure_asset('storage/' . $file),
+                                                            'url' => route('ticket.e-ticket', ['filename' => basename($file)]),
                                                         ];
                                                     })->values();
                                                 @endphp
