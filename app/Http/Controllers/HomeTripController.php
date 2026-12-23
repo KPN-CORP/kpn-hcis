@@ -191,6 +191,7 @@ class HomeTripController extends Controller
                     $homeTrip->quota = $quota;
                     $homeTrip->last_generate = $eligibleDateThisYear;
                     $homeTrip->period = $currentYear;
+                    $homeTrip->period_range = $currentYear . "/" . ($currentYear + 1);
                     $homeTrip->created_by = $userId;
                     $homeTrip->save();
 
@@ -220,6 +221,7 @@ class HomeTripController extends Controller
                         $homeTrip->quota = $quota;
                         $homeTrip->last_generate = $eligibleDateThisYear;
                         $homeTrip->period = $currentYear;
+                        $homeTrip->period_range = $currentYear . "/" . ($currentYear + 1);
                         $homeTrip->created_by = $userId;
                         $homeTrip->save();
 
