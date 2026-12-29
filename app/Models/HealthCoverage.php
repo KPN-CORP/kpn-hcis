@@ -60,7 +60,8 @@ class HealthCoverage extends Model
         'elog_medical_type',
         'elog_vendor',
         'billing_type',
-        'plafond_amount_before'
+        'plafond_amount_before',
+        'elog_insert_first_receipt_sync_date',
     ];
 
     public function employee()
