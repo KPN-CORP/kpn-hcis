@@ -36,6 +36,7 @@ class CATransaction extends Model
         'caonly',
         'ca_note',
         'by_admin',
+        'no_declaration'
     ];
     protected $table = 'ca_transactions';
 
@@ -74,7 +75,7 @@ class CATransaction extends Model
     }
     public function approvals()
     {
-        return $this->hasMany(ca_approval::class, 'id', 'ca_id');
+        return $this->hasMany(ca_approval::class, 'ca_id', 'id');
     }
     public function settApprovals()
     {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Exception;
 use App\Exports\BusinessTripExport;
 use App\Exports\UsersExport;
 use App\Models\BTApproval;
@@ -26,6 +27,7 @@ use App\Models\HealthCoverage;
 use App\Models\ApprovalPriority;
 use App\Models\ApprovalSetting;
 use App\Models\master_holiday;
+use App\Models\TransportHub;
 use Carbon\Carbon;
 use Excel;
 use Illuminate\Support\Facades\DB;
@@ -45,6 +47,7 @@ use App\Mail\RefundNotification;
 use App\Models\ca_extend;
 use Illuminate\Support\Facades\Http;
 use App\Helpers\Attachment as AttachmentHelper;
+use Illuminate\Support\Facades\Storage;
 
 class BusinessTripController extends Controller
 {
@@ -331,12 +334,224 @@ class BusinessTripController extends Controller
             ->with("success", "Business Travel marked as deleted.");
     }
 
+    // Replaced by formUpdate() below: this version listed inactive employees and did
+    // not pass the ticket id needed to match tickets on update.
+    // public function formUpdate($id)
+    // {
+    //     $n = BusinessTrip::find($id);
+    //     $userId = Auth::id();
+    //     $employee_data = Employee::where("id", $userId)->first();
+    //     $employees = Employee::orderBy("ktp")->get();
+    //     $cas = CATransaction::where("no_sppd", $n->no_sppd)->get();
+    //     $date = CATransaction::where("no_sppd", $n->no_sppd)->first();
+    //     $group_company = Employee::where("id", $userId)
+    //         ->pluck("group_company")
+    //         ->first();
+    //     $bt_sppd = BusinessTrip::where("status", "!=", "Done")
+    //         ->where("status", "!=", "Rejected")
+    //         ->where("status", "!=", "Draft")
+    //         ->orderBy("no_sppd", "desc")
+    //         ->get();
+    //
+    //     $isApproved = CATransaction::where("user_id", $userId)
+    //         ->where("ca_status", "!=", "Done")
+    //         ->where("approval_status", "!=", "Rejected")
+    //         ->whereNotNull("total_ca")
+    //         ->where("total_ca", ">", 0)
+    //         ->get();
+    //
+    //     $isDisabled = $isApproved->count() >= 2;
+    //
+    //     if (
+    //         $employee_data->group_company == "Plantations" ||
+    //         $employee_data->group_company == "KPN Plantations"
+    //     ) {
+    //         $allowance = "Perdiem";
+    //     } else {
+    //         $allowance = "Allowance";
+    //     }
+    //
+    //     // Initialize caDetail with an empty array if it's null
+    //     // $caDetail = $ca ? json_decode($ca->detail_ca, true) : [];
+    //     $caDetail = [];
+    //     foreach ($cas as $ca) {
+    //         $currentDetail = json_decode($ca->detail_ca, true);
+    //         if (is_array($currentDetail)) {
+    //             $caDetail = array_merge($caDetail, $currentDetail);
+    //         }
+    //     }
+    //
+    //     // Retrieve the taxi data for the specific BusinessTrip
+    //     $taksi = Taksi::where("no_sppd", $n->no_sppd)->first();
+    //
+    //     // Retrieve all hotels for the specific BusinessTrip
+    //     $hotels = Hotel::where("no_sppd", $n->no_sppd)->get();
+    //     // TODO: Cara get data perdiem antara Business Travel dan Reimbursement berbeda
+    //     $perdiem = ListPerdiem::where("grade", $employee_data->job_level)
+    //         ->where(
+    //             "bisnis_unit",
+    //             "like",
+    //             "%" . $employee_data->group_company . "%",
+    //         )
+    //         ->first();
+    //     $job_level = Employee::where("id", $userId)
+    //         ->pluck("job_level")
+    //         ->first();
+    //     $job_level_number = (int) preg_replace("/[^0-9]/", "", $job_level);
+    //
+    //     if ($job_level) {
+    //         // Extract numeric part of the job level
+    //         $numericPart = intval(preg_replace("/[^0-9]/", "", $job_level));
+    //         $isAllowed = $numericPart >= 8;
+    //     }
+    //
+    //     $parentLink = "Business Travel";
+    //     $link = "Business Travel Edit";
+    //
+    //     // Retrieve the taxi data for the specific BusinessTrip
+    //     $taksi = Taksi::where("no_sppd", $n->no_sppd)->first();
+    //     $taksiLuarKota = null;
+    //     $taksiDalamKota = null;
+    //
+    //     if ($n->jns_dinas === "luar kota") {
+    //         $taksiLuarKota = $taksi;
+    //     } elseif ($n->jns_dinas === "dalam kota") {
+    //         $taksiDalamKota = $taksi;
+    //     }
+    //
+    //     $revisiInfo = null;
+    //     if ($n->status === "Request Revision") {
+    //         $revisiInfo = BTApproval::where("bt_id", $n->id)
+    //             ->where("approval_status", "Request Revision")
+    //             ->orderBy("created_at", "desc") // Mengurutkan dari terbaru
+    //             ->pluck("reject_info")
+    //             ->first();
+    //     }
+    //     if ($n->status === "Declaration Revision") {
+    //         $revisiInfo = BTApproval::where("bt_id", $n->id)
+    //             ->where("approval_status", "Declaration Revision")
+    //             ->orderBy("created_at", "desc") // Mengurutkan dari terbaru
+    //             ->pluck("reject_info")
+    //             ->first();
+    //     }
+    //
+    //     // dd($revisiInfo);
+    //     // dd($taksiLuarKota->no_vt ?? 'No', $taksiDalamKota-> no_vt ?? 'No');
+    //
+    //     // Prepare hotel data for the view
+    //     $hotelData = [];
+    //     foreach ($hotels as $index => $hotel) {
+    //         $hotelData[] = [
+    //             "nama_htl" => $hotel->nama_htl,
+    //             "lokasi_htl" => $hotel->lokasi_htl,
+    //             "jmlkmr_htl" => $hotel->jmlkmr_htl,
+    //             "bed_htl" => $hotel->bed_htl,
+    //             "tgl_masuk_htl" => $hotel->tgl_masuk_htl,
+    //             "tgl_keluar_htl" => $hotel->tgl_keluar_htl,
+    //             "total_hari" => $hotel->total_hari,
+    //             "no_sppd_htl" => $hotel->no_sppd_htl,
+    //             "more_htl" => $index < count($hotels) - 1 ? "Ya" : "Tidak",
+    //             "description" => $hotel->description,
+    //         ];
+    //     }
+    //
+    //     // Retrieve all tickets for the specific BusinessTrip
+    //     $tickets = Tiket::where("no_sppd", $n->no_sppd)->get();
+    //
+    //     // Prepare ticket data for the view
+    //     $ticketData = [];
+    //     foreach ($tickets as $index => $ticket) {
+    //         $ticketData[] = [
+    //             "noktp_tkt" => $ticket->noktp_tkt,
+    //             "tlp_tkt" => $ticket->tlp_tkt,
+    //             "dari_tkt" => $ticket->dari_tkt,
+    //             "ke_tkt" => $ticket->ke_tkt,
+    //             "tgl_brkt_tkt" => $ticket->tgl_brkt_tkt,
+    //             "jam_brkt_tkt" => $ticket->jam_brkt_tkt,
+    //             "jenis_tkt" => $ticket->jenis_tkt,
+    //             "type_tkt" => $ticket->type_tkt,
+    //             "tgl_plg_tkt" => $ticket->tgl_plg_tkt,
+    //             "jam_plg_tkt" => $ticket->jam_plg_tkt,
+    //             "ket_tkt" => $ticket->ket_tkt,
+    //             "more_tkt" => $index < count($tickets) - 1 ? "Ya" : "Tidak",
+    //         ];
+    //     }
+    //
+    //     $messes = Mess::where("no_sppd", $n->no_sppd)->get();
+    //
+    //     // Prepare mess data for the view
+    //     $messData = [];
+    //     foreach ($messes as $index => $mess) {
+    //         $messData[] = [
+    //             "lokasi_mess" => $mess->lokasi_mess,
+    //             "jmlkmr_mess" => $mess->jmlkmr_mess,
+    //             "tgl_masuk_mess" => $mess->tgl_masuk_mess,
+    //             "tgl_keluar_mess" => $mess->tgl_keluar_mess,
+    //             "total_hari_mess" => $mess->total_hari_mess,
+    //         ];
+    //     }
+    //
+    //     // Retrieve locations and companies data for the dropdowns
+    //
+    //     $companies = null;
+    //     $locations = null;
+    //
+    //     if (strtolower($employee_data->group_company) == "property") {
+    //         $companies = Company::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("contribution_level")->get();
+    //         $locations = Location::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("area")->get();
+    //     } else {
+    //         $companies = Company::orderBy("contribution_level")->get();
+    //         $locations = Location::orderBy("area")->get();
+    //     }
+    //
+    //     $holiday = master_holiday::pluck("tanggal_libur")->toArray();
+    //
+    //     return view("hcis.reimbursements.businessTrip.editFormBt", [
+    //         "n" => $n,
+    //         "hotelData" => $hotelData,
+    //         "messData" => $messData,
+    //         "taksiData" => $taksi,
+    //         "taksiLuarKota" => $taksiLuarKota,
+    //         "taksiDalamKota" => $taksiDalamKota,
+    //         "ticketData" => $ticketData,
+    //         "employee_data" => $employee_data,
+    //         "employees" => $employees,
+    //         "companies" => $companies,
+    //         "locations" => $locations,
+    //         "caDetail" => $caDetail,
+    //         "allowance" => $allowance,
+    //         "ca" => $cas,
+    //         "date" => $date,
+    //         "group_company" => $group_company,
+    //         "perdiem" => $perdiem,
+    //         "parentLink" => $parentLink,
+    //         "link" => $link,
+    //         "isAllowed" => $isAllowed,
+    //         "bt_sppd" => $bt_sppd,
+    //         "job_level_number" => $job_level_number,
+    //         "isDisabled" => $isDisabled,
+    //         "revisiInfo" => $revisiInfo,
+    //         "holiday" => $holiday,
+    //     ]);
+    // }
+
     public function formUpdate($id)
     {
         $n = BusinessTrip::find($id);
         $userId = Auth::id();
         $employee_data = Employee::where("id", $userId)->first();
-        $employees = Employee::orderBy("ktp")->get();
+        $employees = Employee::active()->orderBy("ktp")->get();
+        // Keep passengers already on this trip selectable even if they have left since
+        $missingKtps = Tiket::where("no_sppd", $n->no_sppd)
+            ->pluck("noktp_tkt")
+            ->unique()
+            ->diff($employees->pluck("ktp"));
+        foreach ($missingKtps as $missingKtp) {
+            $formerEmployee = Employee::findByKtp($missingKtp);
+            if ($formerEmployee) {
+                $employees->push($formerEmployee);
+            }
+        }
         $cas = CATransaction::where("no_sppd", $n->no_sppd)->get();
         $date = CATransaction::where("no_sppd", $n->no_sppd)->first();
         $group_company = Employee::where("id", $userId)
@@ -357,10 +572,10 @@ class BusinessTripController extends Controller
 
         $isDisabled = $isApproved->count() >= 2;
 
-        if (
-            $employee_data->group_company == "Plantations" ||
-            $employee_data->group_company == "KPN Plantations"
-        ) {
+        if (in_array(strtolower($employee_data->group_company), [
+            "plantations",
+            "kpn plantations"
+        ])) {
             $allowance = "Perdiem";
         } else {
             $allowance = "Allowance";
@@ -457,6 +672,7 @@ class BusinessTripController extends Controller
         $ticketData = [];
         foreach ($tickets as $index => $ticket) {
             $ticketData[] = [
+                "id" => $ticket->id,
                 "noktp_tkt" => $ticket->noktp_tkt,
                 "tlp_tkt" => $ticket->tlp_tkt,
                 "dari_tkt" => $ticket->dari_tkt,
@@ -487,10 +703,30 @@ class BusinessTripController extends Controller
         }
 
         // Retrieve locations and companies data for the dropdowns
-        $locations = Location::orderBy("area")->get();
-        $companies = Company::orderBy("contribution_level")->get();
+
+        $companies = null;
+        $locations = null;
+
+        if (in_array(strtolower($employee_data->group_company), [
+            "property"
+        ])) {
+            $companies = Company::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("contribution_level")->get();
+            $locations = Location::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("area")->get();
+        } else {
+            $companies = Company::orderBy("contribution_level")->get();
+            $locations = Location::orderBy("area")->get();
+        }
 
         $holiday = master_holiday::pluck("tanggal_libur")->toArray();
+        $transportHubs = TransportHub::where("is_active", true);
+
+        if (in_array(strtolower($employee_data->group_company), [
+            "downstream"
+        ])) {
+            $transportHubs = $transportHubs->where("group_company", "Downstream");
+        }
+
+        $transportHubs = $transportHubs->pluck("name");
 
         return view("hcis.reimbursements.businessTrip.editFormBt", [
             "n" => $n,
@@ -518,8 +754,1389 @@ class BusinessTripController extends Controller
             "isDisabled" => $isDisabled,
             "revisiInfo" => $revisiInfo,
             "holiday" => $holiday,
+            "transport_hubs" => $transportHubs,
         ]);
     }
+
+    // Replaced by update() below: this version matched tickets by KTP, so two tickets
+    // for the same employee overwrote each other, and read employee details from an
+    // inactive record when a rehired employee had several rows with the same KTP.
+    // public function update(Request $request, $id)
+    // {
+    //     // dd($request);
+    //     // Fetch the business trip record to update
+    //     $n = BusinessTrip::find($id);
+    //     if (!$n) {
+    //         return redirect()->back()->with("error", "Business trip not found");
+    //     }
+    //     if (
+    //         $request->tujuan === "Others" &&
+    //         !empty($request->others_location)
+    //     ) {
+    //         $tujuan = $request->others_location; // Use the value from the text box
+    //     } else {
+    //         $tujuan = $request->tujuan; // Use the selected dropdown value
+    //     }
+    //
+    //     if ($request->has("action_draft")) {
+    //         $statusValue = "Draft"; // When "Save as Draft" is clicked
+    //     } elseif ($request->has("action_submit")) {
+    //         $statusValue = "Pending L1"; // When "Submit" is clicked
+    //     }
+    //
+    //     // Store old SPPD number for later use
+    //     $oldNoSppd = $n->no_sppd;
+    //     $userId = Auth::id();
+    //     $employee = Employee::where("id", $userId)->first();
+    //     if (
+    //         $employee->group_company == "Plantations" ||
+    //         $employee->group_company == "KPN Plantations"
+    //     ) {
+    //         $allowance = "Perdiem";
+    //     } else {
+    //         $allowance = "Allowance";
+    //     }
+    //
+    //     $deptHeadManager = $this->findDepartmentHead($employee);
+    //
+    //     $managerL1 = $deptHeadManager->employee_id;
+    //     $managerL2 = $deptHeadManager->manager_l1_id;
+    //
+    //     $specialCaseApprovals = $this->specialCaseApproval($employee);
+    //     if ($specialCaseApprovals) {
+    //         $managerL1 = $specialCaseApprovals["l1"];
+    //         $managerL2 = $specialCaseApprovals["l2"];
+    //     }
+    //
+    //     $isJobLevel = MatrixApproval::where("modul", "businesstrip")
+    //         ->where(
+    //             "group_company",
+    //             "like",
+    //             "%" . $employee->group_company . "%",
+    //         )
+    //         ->where("job_level", "like", "%" . $employee->job_level . "%")
+    //         ->get();
+    //
+    //     if ($request->jns_dinas == "dalam kota") {
+    //         $tktDalam = $request->tiket_dalam_kota;
+    //         $htlDalam = $request->hotel_dalam_kota;
+    //         $vtDalam = $request->taksi_dalam_kota;
+    //         $messDalam = $request->mess_dalam_kota;
+    //     } else {
+    //         $tktDalam = $request->tiket;
+    //         $htlDalam = $request->hotel;
+    //         $vtDalam = $request->taksi;
+    //         $messDalam = $request->mess;
+    //     }
+    //
+    //     // dd($request->jns_dinas, $tktDalam, $htlDalam, $vtDalam);
+    //     // dd($request->all());
+    //     // Update business trip record
+    //     $n->update([
+    //         "nama" => $request->nama,
+    //         "jns_dinas" => $request->jns_dinas,
+    //         "divisi" => $request->divisi,
+    //         "unit_1" => $request->unit_1,
+    //         "atasan_1" => $request->atasan_1,
+    //         "email_1" => $request->email_1,
+    //         "unit_2" => $request->unit_2,
+    //         "atasan_2" => $request->atasan_2,
+    //         "email_2" => $request->email_2,
+    //         "no_sppd" => $oldNoSppd, // Preserve old SPPD number
+    //         "mulai" => $request->mulai,
+    //         "kembali" => $request->kembali,
+    //         "tujuan" => $tujuan,
+    //         "keperluan" => $request->keperluan,
+    //         "bb_perusahaan" => $request->bb_perusahaan,
+    //         "norek_krywn" => $request->norek_krywn,
+    //         "nama_pemilik_rek" => $request->nama_pemilik_rek,
+    //         "nama_bank" => $request->nama_bank,
+    //         // 'ca' => $request->ca === 'Tidak' ? $request->ent : $request->ca,
+    //         "ca" =>
+    //             $request->jns_dinas === "dalam kota"
+    //                 ? $request->ca_dalam
+    //                 : ($request->ca === "Tidak"
+    //                     ? $request->ent
+    //                     : $request->ca),
+    //         "tiket" => $tktDalam,
+    //         "hotel" => $htlDalam,
+    //         "taksi" => $vtDalam,
+    //         "mess" => $messDalam,
+    //         "status" => $statusValue,
+    //         "manager_l1_id" => $managerL1,
+    //         "manager_l2_id" => $isJobLevel->count() == 1 ? "-" : $managerL2,
+    //     ]);
+    //
+    //     // Handle "Taksi" update
+    //     if ($vtDalam === "Ya") {
+    //         // Fetch existing Taksi records
+    //         $existingTaksi = Taksi::where("no_sppd", $oldNoSppd)
+    //             ->get()
+    //             ->keyBy("id");
+    //
+    //         if ($request->jns_dinas === "dalam kota") {
+    //             $noVt = $request->input("no_vt_dalam_kota");
+    //             $vtDetail = $request->input("vt_detail_dalam_kota");
+    //         } elseif ($request->jns_dinas === "luar kota") {
+    //             $noVt = $request->input("no_vt");
+    //             $vtDetail = $request->input("vt_detail");
+    //         }
+    //
+    //         if (isset($noVt)) {
+    //             // Prepare the data for update
+    //             $taksiData = [
+    //                 "id" => (string) Str::uuid(),
+    //                 "no_vt" => $noVt,
+    //                 "vt_detail" => $vtDetail,
+    //                 "user_id" => Auth::id(),
+    //                 "unit" => $request->divisi,
+    //                 "no_sppd" => $oldNoSppd,
+    //                 "approval_status" => $statusValue,
+    //             ];
+    //             // dd($taksiData);
+    //
+    //             // Check if there's an existing Taksi record to update
+    //             $existingTaksiRecord = $existingTaksi->first();
+    //
+    //             if ($existingTaksiRecord) {
+    //                 // Update existing Taksi record
+    //                 $existingTaksiRecord->update($taksiData);
+    //             } else {
+    //                 // Create a new Taksi record
+    //                 Taksi::create($taksiData);
+    //             }
+    //         } else {
+    //             // If 'Taksi' is set to 'Ya' but no data provided, clear existing records
+    //             Taksi::where("no_sppd", $oldNoSppd)->delete();
+    //         }
+    //     } else {
+    //         // Remove all Taksi records if 'Taksi' is not selected
+    //         Taksi::where("no_sppd", $oldNoSppd)->delete();
+    //     }
+    //
+    //     // Handle "Hotel" update
+    //     if ($messDalam === "Ya") {
+    //         // Get all existing hotels for this business trip
+    //         $existingMesses = Mess::where("no_sppd", $oldNoSppd)
+    //             ->get()
+    //             ->keyBy("id");
+    //         $newNoMess = null;
+    //
+    //         if ($existingMesses->isNotEmpty()) {
+    //             $firstMess = $existingMesses->first();
+    //             $newNoMess = $firstMess->no_mess;
+    //         }
+    //
+    //         $processedMessIds = [];
+    //
+    //         if ($request->jns_dinas === "dalam kota") {
+    //             $messData = [
+    //                 "lokasi_mess" => $request->lokasi_mess_dalam_kota,
+    //                 "jmlkmr_mess" => $request->jmlkmr_mess_dalam_kota,
+    //                 "tgl_masuk_mess" => $request->tgl_masuk_mess_dalam_kota,
+    //                 "tgl_keluar_mess" => $request->tgl_keluar_mess_dalam_kota,
+    //                 "total_hari_mess" => $request->total_hari_mess_dalam_kota,
+    //                 "approval_status" => $statusValue,
+    //             ];
+    //         } else {
+    //             $messData = [
+    //                 "lokasi_mess" => $request->lokasi_mess,
+    //                 "jmlkmr_mess" => $request->jmlkmr_mess,
+    //                 "tgl_masuk_mess" => $request->tgl_masuk_mess,
+    //                 "tgl_keluar_mess" => $request->tgl_keluar_mess,
+    //                 "total_hari_mess" => $request->total_hari_mess,
+    //                 "approval_status" => $statusValue,
+    //             ];
+    //         }
+    //
+    //         foreach ($messData["lokasi_mess"] as $key => $value) {
+    //             if (!empty($value)) {
+    //                 $messId = $request->mess_id[$key] ?? null;
+    //
+    //                 if ($messId && isset($existingMesses[$messId])) {
+    //                     // Update existing hotel record
+    //                     $mess = $existingMesses[$messId];
+    //                     $mess->update([
+    //                         "lokasi_mess" => $value,
+    //                         "jmlkmr_mess" => $messData["jmlkmr_mess"][$key],
+    //                         "tgl_masuk_mess" =>
+    //                             $messData["tgl_masuk_mess"][$key],
+    //                         "tgl_keluar_mess" =>
+    //                             $messData["tgl_keluar_mess"][$key],
+    //                         "total_hari_mess" =>
+    //                             $messData["total_hari_mess"][$key],
+    //                         "approval_status" => $statusValue,
+    //                         "contribution_level_code" =>
+    //                             $request->bb_perusahaan,
+    //                         "manager_l1_id" => $managerL1,
+    //                         "manager_l2_id" =>
+    //                             $isJobLevel->count() == 1 ? "-" : $managerL2,
+    //                     ]);
+    //
+    //                     $processedMessIds[] = $messId;
+    //                 } else {
+    //                     if (!$newNoMess) {
+    //                         $newNoMess = $this->generateNoSppdMess(); // Generate a new no_htl only if not set
+    //                     }
+    //
+    //                     $newMess = Mess::create([
+    //                         "id" => (string) Str::uuid(),
+    //                         "no_mess" => $newNoMess,
+    //                         "user_id" => Auth::id(),
+    //                         "unit" => $request->divisi,
+    //                         "no_sppd" => $oldNoSppd,
+    //                         "lokasi_mess" => $value,
+    //                         "jmlkmr_mess" => $messData["jmlkmr_mess"][$key],
+    //                         "tgl_masuk_mess" =>
+    //                             $messData["tgl_masuk_mess"][$key],
+    //                         "tgl_keluar_mess" =>
+    //                             $messData["tgl_keluar_mess"][$key],
+    //                         "total_hari_mess" =>
+    //                             $messData["total_hari_mess"][$key],
+    //                         "approval_status" => $statusValue,
+    //                         "contribution_level_code" =>
+    //                             $request->bb_perusahaan,
+    //                         "manager_l1_id" => $managerL1,
+    //                         "manager_l2_id" =>
+    //                             $isJobLevel->count() == 1 ? "-" : $managerL2,
+    //                     ]);
+    //
+    //                     $processedMessIds[] = $newMess->id;
+    //                 }
+    //             }
+    //         }
+    //         Mess::where("no_sppd", $oldNoSppd)
+    //             ->whereNotIn("id", $processedMessIds)
+    //             ->delete();
+    //     } else {
+    //         Mess::where("no_sppd", $oldNoSppd)->delete();
+    //     }
+    //
+    //     if ($htlDalam === "Ya") {
+    //         // Get all existing hotels for this business trip
+    //         $existingHotels = Hotel::where("no_sppd", $oldNoSppd)
+    //             ->get()
+    //             ->keyBy("id");
+    //         $newNoHtl = null;
+    //
+    //         // If there are existing hotels, use the first one’s no_htl
+    //         if ($existingHotels->isNotEmpty()) {
+    //             $firstHotel = $existingHotels->first();
+    //             $newNoHtl = $firstHotel->no_htl; // Use existing no_htl
+    //         }
+    //
+    //         $processedHotelIds = [];
+    //
+    //         if ($request->jns_dinas === "dalam kota") {
+    //             $hotelData = [
+    //                 "nama_htl" => $request->nama_htl_dalam_kota,
+    //                 "lokasi_htl" => $request->lokasi_htl_dalam_kota,
+    //                 "jmlkmr_htl" => $request->jmlkmr_htl_dalam_kota,
+    //                 "bed_htl" => $request->bed_htl_dalam_kota,
+    //                 "tgl_masuk_htl" => $request->tgl_masuk_htl_dalam_kota,
+    //                 "tgl_keluar_htl" => $request->tgl_keluar_htl_dalam_kota,
+    //                 "total_hari" => $request->total_hari_dalam_kota,
+    //                 "no_sppd_htl" => $request->no_sppd_dalam_kota,
+    //                 "description" => $request->description_dalam_kota,
+    //                 "approval_status" => $statusValue,
+    //             ];
+    //         } else {
+    //             $hotelData = [
+    //                 "nama_htl" => $request->nama_htl,
+    //                 "lokasi_htl" => $request->lokasi_htl,
+    //                 "jmlkmr_htl" => $request->jmlkmr_htl,
+    //                 "bed_htl" => $request->bed_htl,
+    //                 "tgl_masuk_htl" => $request->tgl_masuk_htl,
+    //                 "tgl_keluar_htl" => $request->tgl_keluar_htl,
+    //                 "total_hari" => $request->total_hari,
+    //                 "no_sppd_htl" => $request->no_sppd,
+    //                 "description" => $request->description,
+    //                 "approval_status" => $statusValue,
+    //             ];
+    //         }
+    //
+    //         foreach ($hotelData["nama_htl"] as $key => $value) {
+    //             if (!empty($value)) {
+    //                 $hotelId = $request->hotel_id[$key] ?? null;
+    //
+    //                 if ($hotelId && isset($existingHotels[$hotelId])) {
+    //                     // Update existing hotel record
+    //                     $hotel = $existingHotels[$hotelId];
+    //                     $hotel->update([
+    //                         "nama_htl" => $value,
+    //                         "lokasi_htl" => $hotelData["lokasi_htl"][$key],
+    //                         "jmlkmr_htl" => $hotelData["jmlkmr_htl"][$key],
+    //                         "bed_htl" => $hotelData["bed_htl"][$key],
+    //                         "tgl_masuk_htl" =>
+    //                             $hotelData["tgl_masuk_htl"][$key],
+    //                         "tgl_keluar_htl" =>
+    //                             $hotelData["tgl_keluar_htl"][$key],
+    //                         "total_hari" => $hotelData["total_hari"][$key],
+    //                         "no_sppd_htl" => $hotelData["no_sppd_htl"][$key],
+    //                         "description" => $hotelData["description"][$key],
+    //                         "approval_status" => $statusValue,
+    //                         "contribution_level_code" =>
+    //                             $request->bb_perusahaan,
+    //                         "manager_l1_id" => $managerL1,
+    //                         "manager_l2_id" =>
+    //                             $isJobLevel->count() == 1 ? "-" : $managerL2,
+    //                     ]);
+    //
+    //                     $processedHotelIds[] = $hotelId;
+    //                 } else {
+    //                     if (!$newNoHtl) {
+    //                         $newNoHtl = $this->generateNoSppdHtl(); // Generate a new no_htl only if not set
+    //                     }
+    //
+    //                     $newHotel = Hotel::create([
+    //                         "id" => (string) Str::uuid(),
+    //                         "no_htl" => $newNoHtl,
+    //                         "user_id" => Auth::id(),
+    //                         "unit" => $request->divisi,
+    //                         "no_sppd" => $oldNoSppd,
+    //                         "nama_htl" => $value,
+    //                         "lokasi_htl" => $hotelData["lokasi_htl"][$key],
+    //                         "jmlkmr_htl" => $hotelData["jmlkmr_htl"][$key],
+    //                         "bed_htl" => $hotelData["bed_htl"][$key],
+    //                         "tgl_masuk_htl" =>
+    //                             $hotelData["tgl_masuk_htl"][$key],
+    //                         "tgl_keluar_htl" =>
+    //                             $hotelData["tgl_keluar_htl"][$key],
+    //                         "total_hari" => $hotelData["total_hari"][$key],
+    //                         "no_sppd_htl" => $hotelData["no_sppd_htl"][$key],
+    //                         "description" => $hotelData["description"][$key],
+    //                         "approval_status" => $statusValue,
+    //                         "contribution_level_code" =>
+    //                             $request->bb_perusahaan,
+    //                         "manager_l1_id" => $managerL1,
+    //                         "manager_l2_id" =>
+    //                             $isJobLevel->count() == 1 ? "-" : $managerL2,
+    //                     ]);
+    //
+    //                     $processedHotelIds[] = $newHotel->id;
+    //                     // dd($newHotel);
+    //                 }
+    //             }
+    //         }
+    //
+    //         // Remove hotels that are no longer in the request
+    //         Hotel::where("no_sppd", $oldNoSppd)
+    //             ->whereNotIn("id", $processedHotelIds)
+    //             ->delete();
+    //     } else {
+    //         Hotel::where("no_sppd", $oldNoSppd)->delete(); // Remove all hotels if not selected
+    //     }
+    //
+    //     // Handle "Ticket" update
+    //     if ($tktDalam === "Ya") {
+    //         // Get all existing tickets for this business trip
+    //         $existingTickets = Tiket::where("no_sppd", $oldNoSppd)
+    //             ->get()
+    //             ->keyBy("noktp_tkt");
+    //
+    //         $newNoTkt = null;
+    //         // If there are existing tickets, use the first one’s no_tkt
+    //         if ($existingTickets->isNotEmpty()) {
+    //             $firstTicket = $existingTickets->first();
+    //             $newNoTkt = $firstTicket->no_tkt; // Use existing no_tkt
+    //         }
+    //
+    //         $processedTicketIds = [];
+    //
+    //         if ($request->jns_dinas === "dalam kota") {
+    //             $ticketFields = [
+    //                 "noktp_tkt" => $request->noktp_tkt_dalam_kota,
+    //                 "dari_tkt" => $request->dari_tkt_dalam_kota,
+    //                 "ke_tkt" => $request->ke_tkt_dalam_kota,
+    //                 "tgl_brkt_tkt" => $request->tgl_brkt_tkt_dalam_kota,
+    //                 "tgl_plg_tkt" => $request->tgl_plg_tkt_dalam_kota,
+    //                 "jam_brkt_tkt" => $request->jam_brkt_tkt_dalam_kota,
+    //                 "jam_plg_tkt" => $request->jam_plg_tkt_dalam_kota,
+    //                 "jenis_tkt" => $request->jenis_tkt_dalam_kota,
+    //                 "type_tkt" => $request->type_tkt_dalam_kota,
+    //                 "ket_tkt" => $request->ket_tkt_dalam_kota,
+    //             ];
+    //         } else {
+    //             $ticketFields = [
+    //                 "noktp_tkt" => $request->noktp_tkt,
+    //                 "dari_tkt" => $request->dari_tkt,
+    //                 "ke_tkt" => $request->ke_tkt,
+    //                 "tgl_brkt_tkt" => $request->tgl_brkt_tkt,
+    //                 "tgl_plg_tkt" => $request->tgl_plg_tkt,
+    //                 "jam_brkt_tkt" => $request->jam_brkt_tkt,
+    //                 "jam_plg_tkt" => $request->jam_plg_tkt,
+    //                 "jenis_tkt" => $request->jenis_tkt,
+    //                 "type_tkt" => $request->type_tkt,
+    //                 "ket_tkt" => $request->ket_tkt,
+    //             ];
+    //         }
+    //
+    //         foreach ($ticketFields["noktp_tkt"] as $key => $value) {
+    //             if (!empty($value)) {
+    //                 // Prepare ticket data
+    //                 $ticketData = [
+    //                     "no_sppd" => $oldNoSppd,
+    //                     "user_id" => Auth::id(),
+    //                     "unit" => $request->divisi,
+    //                     "dari_tkt" => $ticketFields["dari_tkt"][$key] ?? null,
+    //                     "ke_tkt" => $ticketFields["ke_tkt"][$key] ?? null,
+    //                     "tgl_brkt_tkt" =>
+    //                         $ticketFields["tgl_brkt_tkt"][$key] ?? null,
+    //                     "jam_brkt_tkt" =>
+    //                         $ticketFields["jam_brkt_tkt"][$key] ?? null,
+    //                     "jenis_tkt" => $ticketFields["jenis_tkt"][$key] ?? null,
+    //                     "type_tkt" => $ticketFields["type_tkt"][$key] ?? null,
+    //                     "tgl_plg_tkt" =>
+    //                         $ticketFields["tgl_plg_tkt"][$key] ?? null,
+    //                     "jam_plg_tkt" =>
+    //                         $ticketFields["jam_plg_tkt"][$key] ?? null,
+    //                     "ket_tkt" => $ticketFields["ket_tkt"][$key] ?? null,
+    //                     "approval_status" => $statusValue,
+    //                     "jns_dinas_tkt" => "Dinas",
+    //                     "jk_tkt" => $employee_data->gender ?? null,
+    //                     "np_tkt" => $employee_data->fullname ?? null,
+    //                     "tlp_tkt" =>
+    //                         $employee_data->personal_mobile_number ?? null,
+    //                     "contribution_level_code" => $request->bb_perusahaan,
+    //                     "manager_l1_id" => $managerL1,
+    //                     "manager_l2_id" =>
+    //                         $isJobLevel->count() == 1 ? "-" : $managerL2,
+    //                 ];
+    //
+    //                 // dd($ticketData);
+    //
+    //                 // Fetch employee data to get jk_tkt
+    //                 $employee_data = Employee::where("ktp", $value)->first();
+    //
+    //                 if (!$employee_data) {
+    //                     return redirect()
+    //                         ->back()
+    //                         ->with("error", "NIK $value not found");
+    //                 }
+    //
+    //                 // Ensure jk_tkt is included in the data
+    //                 $ticketData["jk_tkt"] = $employee_data->gender ?? null;
+    //                 $ticketData["np_tkt"] = $employee_data->fullname ?? null;
+    //                 $ticketData["tlp_tkt"] =
+    //                     $employee_data->personal_mobile_number ?? null;
+    //
+    //                 if (isset($existingTickets[$value])) {
+    //                     // Update existing ticket
+    //                     $existingTicket = $existingTickets[$value];
+    //                     $existingTicket->update($ticketData);
+    //                 } else {
+    //                     if (!$newNoTkt) {
+    //                         $newNoTkt = $this->generateNoSppdTkt();
+    //                     }
+    //                     Tiket::create(
+    //                         array_merge($ticketData, [
+    //                             "id" => (string) Str::uuid(),
+    //                             "no_tkt" => $newNoTkt, // Assign the generated no_tkt
+    //                             "noktp_tkt" => $value,
+    //                             "approval_status" => $statusValue,
+    //                             "manager_l1_id" => $managerL1,
+    //                             "manager_l2_id" =>
+    //                                 $isJobLevel->count() == 1
+    //                                     ? "-"
+    //                                     : $managerL2,
+    //                         ]),
+    //                     );
+    //                 }
+    //
+    //                 // Track the processed ticket IDs
+    //                 $processedTicketIds[] = $value;
+    //             }
+    //         }
+    //         // Remove tickets that are no longer in the request
+    //         Tiket::where("no_sppd", $oldNoSppd)
+    //             ->whereNotIn("noktp_tkt", $processedTicketIds)
+    //             ->delete();
+    //     } else {
+    //         // Remove all tickets if not selected
+    //         Tiket::where("no_sppd", $oldNoSppd)->delete();
+    //     }
+    //
+    //     // Handle "CA Transaction" update
+    //     $oldNoCa = $request->old_no_ca; // Ensure you have the old `no_ca`
+    //
+    //     if ($request->ca === "Ya" || $request->ca_dalam === "Ya") {
+    //         $businessTripStatus = $request->input("status");
+    //         $ca = CATransaction::where("no_sppd", $oldNoSppd)
+    //             ->where("type_ca", "dns")
+    //             ->first();
+    //         if (!$ca) {
+    //             // Create a new CA transaction
+    //             $ca = new CATransaction();
+    //             $ca->id = (string) Str::uuid();
+    //             $ca->no_ca = $this->generateNoCa();
+    //         } else {
+    //             // Update the existing CA transaction
+    //             $ca->no_ca = $ca->no_ca; // Keep the existing no_ca
+    //         }
+    //
+    //         if ($statusValue === "Draft") {
+    //             // Set CA status to Draft
+    //             $caStatus = $ca->approval_status = "Draft";
+    //         } elseif ($statusValue === "Pending L1") {
+    //             // Set CA status to Pending
+    //             $caStatus = $ca->approval_status = "Pending";
+    //         }
+    //
+    //         // Assign or update values to $ca model
+    //         $ca->type_ca = "dns";
+    //         $ca->no_sppd = $oldNoSppd;
+    //         $ca->user_id = $userId;
+    //         $ca->unit = $request->divisi;
+    //         $ca->contribution_level_code = $request->bb_perusahaan;
+    //         $ca->destination = $request->tujuan;
+    //         $ca->others_location = $request->others_location;
+    //         $ca->ca_needs = $request->keperluan;
+    //         $ca->start_date = $request->mulai;
+    //         $ca->end_date = $request->kembali;
+    //         // $ca->date_required = $request->date_required_2;
+    //         if ($request->jns_dinas === "dalam kota") {
+    //             $ca->date_required = \Carbon\Carbon::parse($ca->start_date)
+    //                 ->subDay()
+    //                 ->format("Y-m-d");
+    //         } else {
+    //             $ca->date_required = $request->date_required_2;
+    //         }
+    //         // $ca->declare_estimate = Carbon::parse($request->kembali)->addDays(3);
+    //         $ca->declare_estimate = $request->ca_decla;
+    //         $ca->total_days = Carbon::parse($request->mulai)->diffInDays(
+    //             Carbon::parse($request->kembali),
+    //         );
+    //         $ca->total_ca = (int) str_replace(".", "", $request->totalca);
+    //         $ca->total_real = "0";
+    //         $ca->total_cost = (int) str_replace(".", "", $request->totalca);
+    //         $ca->approval_status = $caStatus;
+    //         $ca->approval_sett = $request->approval_sett ?? "";
+    //         $ca->approval_extend = $request->approval_extend ?? "";
+    //         $ca->created_by = $userId;
+    //
+    //         // Initialize arrays for details
+    //         $detail_perdiem = [];
+    //         $detail_meals = [];
+    //         $detail_transport = [];
+    //         $detail_penginapan = [];
+    //         $detail_lainnya = [];
+    //
+    //         if ($request->has("start_bt_meals")) {
+    //             foreach ($request->start_bt_meals as $key => $startDate) {
+    //                 $endDate = $request->end_bt_meals[$key] ?? "";
+    //                 $totalDays = $request->total_days_bt_meals[$key] ?? "";
+    //                 $companyCode = $request->company_bt_meals[$key] ?? "";
+    //                 $nominal = str_replace(
+    //                     ".",
+    //                     "",
+    //                     $request->nominal_bt_meals[$key] ?? "0",
+    //                 );
+    //                 $keterangan = $request->keterangan_bt_meals[$key] ?? "";
+    //
+    //                 if (
+    //                     !empty($startDate) &&
+    //                     !empty($endDate) &&
+    //                     !empty($totalDays) &&
+    //                     !empty($companyCode) &&
+    //                     !empty($nominal)
+    //                 ) {
+    //                     $detail_meals[] = [
+    //                         "start_date" => $startDate,
+    //                         "end_date" => $endDate,
+    //                         "total_days" => $totalDays,
+    //                         "company_code" => $companyCode,
+    //                         "nominal" => $nominal,
+    //                         "keterangan" => $keterangan,
+    //                     ];
+    //                 }
+    //             }
+    //         }
+    //
+    //         // Populate detail_perdiem
+    //         if ($request->has("start_bt_perdiem")) {
+    //             foreach ($request->start_bt_perdiem as $key => $startDate) {
+    //                 $endDate = $request->end_bt_perdiem[$key] ?? "";
+    //                 $totalDays = $request->total_days_bt_perdiem[$key] ?? "";
+    //                 $location = $request->location_bt_perdiem[$key] ?? "";
+    //                 $other_location =
+    //                     $request->other_location_bt_perdiem[$key] ?? "";
+    //                 $companyCode = $request->company_bt_perdiem[$key] ?? "";
+    //                 $nominal = str_replace(
+    //                     ".",
+    //                     "",
+    //                     $request->nominal_bt_perdiem[$key] ?? "0",
+    //                 );
+    //
+    //                 if (
+    //                     !empty($startDate) &&
+    //                     !empty($endDate) &&
+    //                     !empty($companyCode) &&
+    //                     !empty($nominal)
+    //                 ) {
+    //                     $detail_perdiem[] = [
+    //                         "start_date" => $startDate,
+    //                         "end_date" => $endDate,
+    //                         "total_days" => $totalDays,
+    //                         "location" => $location,
+    //                         "other_location" => $other_location,
+    //                         "company_code" => $companyCode,
+    //                         "nominal" => $nominal,
+    //                     ];
+    //                 }
+    //             }
+    //         }
+    //
+    //         // Populate detail_transport
+    //         if ($request->has("tanggal_bt_transport")) {
+    //             foreach ($request->tanggal_bt_transport as $key => $tanggal) {
+    //                 $keterangan = $request->keterangan_bt_transport[$key] ?? "";
+    //                 $companyCode = $request->company_bt_transport[$key] ?? "";
+    //                 $nominal = str_replace(
+    //                     ".",
+    //                     "",
+    //                     $request->nominal_bt_transport[$key] ?? "0",
+    //                 );
+    //
+    //                 if (
+    //                     !empty($tanggal) &&
+    //                     !empty($companyCode) &&
+    //                     !empty($nominal)
+    //                 ) {
+    //                     $detail_transport[] = [
+    //                         "tanggal" => $tanggal,
+    //                         "keterangan" => $keterangan,
+    //                         "company_code" => $companyCode,
+    //                         "nominal" => $nominal,
+    //                     ];
+    //                 }
+    //             }
+    //         }
+    //
+    //         // Populate detail_penginapan
+    //         if ($request->has("start_bt_penginapan")) {
+    //             foreach ($request->start_bt_penginapan as $key => $startDate) {
+    //                 $endDate = $request->end_bt_penginapan[$key] ?? "";
+    //                 $totalDays = $request->total_days_bt_penginapan[$key] ?? "";
+    //                 $hotelName = $request->hotel_name_bt_penginapan[$key] ?? "";
+    //                 $companyCode = $request->company_bt_penginapan[$key] ?? "";
+    //                 $nominal = str_replace(
+    //                     ".",
+    //                     "",
+    //                     $request->nominal_bt_penginapan[$key] ?? "0",
+    //                 );
+    //
+    //                 if (
+    //                     !empty($startDate) &&
+    //                     !empty($endDate) &&
+    //                     !empty($totalDays) &&
+    //                     !empty($hotelName) &&
+    //                     !empty($companyCode) &&
+    //                     !empty($nominal)
+    //                 ) {
+    //                     $detail_penginapan[] = [
+    //                         "start_date" => $startDate,
+    //                         "end_date" => $endDate,
+    //                         "total_days" => $totalDays,
+    //                         "hotel_name" => $hotelName,
+    //                         "company_code" => $companyCode,
+    //                         "nominal" => $nominal,
+    //                     ];
+    //                 }
+    //             }
+    //         }
+    //
+    //         // Populate detail_lainnya
+    //         if ($request->has("tanggal_bt_lainnya")) {
+    //             foreach ($request->tanggal_bt_lainnya as $key => $tanggal) {
+    //                 $keterangan = $request->keterangan_bt_lainnya[$key] ?? "";
+    //                 $type = $request->type_bt_lainnya[$key] ?? "";
+    //                 $nominal = str_replace(
+    //                     ".",
+    //                     "",
+    //                     $request->nominal_bt_lainnya[$key] ?? "0",
+    //                 );
+    //
+    //                 if (!empty($tanggal) && !empty($nominal)) {
+    //                     $detail_lainnya[] = [
+    //                         "tanggal" => $tanggal,
+    //                         "keterangan" => $keterangan,
+    //                         "type" => $type,
+    //                         "nominal" => $nominal,
+    //                     ];
+    //                 }
+    //             }
+    //         }
+    //
+    //         // THIS IS NOT REQUIRED
+    //         // if ($request->has("start_bt_meals")) {
+    //         //     foreach ($request->start_bt_meals as $key => $startDate) {
+    //         //         $endDate = $request->end_bt_meals[$key] ?? "";
+    //         //         $totalDays = $request->total_days_bt_meals[$key] ?? "";
+    //         //         $companyCode = $request->company_bt_meals[$key] ?? "";
+    //         //         $nominal = str_replace(
+    //         //             ".",
+    //         //             "",
+    //         //             $request->nominal_bt_meals[$key] ?? "0",
+    //         //         );
+    //         //         $keterangan = $request->keterangan_bt_meals[$key] ?? "";
+    //
+    //         //         if (
+    //         //             !empty($startDate) &&
+    //         //             !empty($endDate) &&
+    //         //             !empty($totalDays) &&
+    //         //             !empty($hotelName) &&
+    //         //             !empty($companyCode) &&
+    //         //             !empty($nominal)
+    //         //         ) {
+    //         //             $detail_meals[] = [
+    //         //                 "start_date" => $startDate,
+    //         //                 "end_date" => $endDate,
+    //         //                 "total_days" => $totalDays,
+    //         //                 "company_code" => $companyCode,
+    //         //                 "nominal" => $nominal,
+    //         //                 "keterangan" => $keterangan,
+    //         //             ];
+    //         //         }
+    //         //     }
+    //         // }
+    //
+    //         // Save the details
+    //         $detail_ca = [
+    //             "detail_perdiem" => $detail_perdiem,
+    //             "detail_meals" => $detail_meals,
+    //             "detail_transport" => $detail_transport,
+    //             "detail_penginapan" => $detail_penginapan,
+    //             "detail_lainnya" => $detail_lainnya,
+    //         ];
+    //
+    //         // dd($request, $detail_ca);
+    //
+    //         $detail_ca_ntf = $detail_ca;
+    //         $ca->detail_ca = json_encode($detail_ca);
+    //         $ca->declare_ca = json_encode($detail_ca);
+    //         $ca->save();
+    //
+    //         if ($statusValue !== "Draft") {
+    //             $model = $ca;
+    //
+    //             $model->status_id = $managerL1;
+    //
+    //             $cek_director_id = Employee::select([
+    //                 "dsg.department_level2",
+    //                 "dsg2.director_flag",
+    //                 DB::raw(
+    //                     "SUBSTRING_INDEX(SUBSTRING_INDEX(dsg.department_level2, '(', -1), ')', 1) AS department_director",
+    //                 ),
+    //                 "dsg2.designation_name",
+    //                 "dsg2.job_code",
+    //                 "emp.fullname",
+    //                 "emp.employee_id",
+    //             ])
+    //                 ->leftJoin(
+    //                     "designations as dsg",
+    //                     "dsg.job_code",
+    //                     "=",
+    //                     "employees.designation_code",
+    //                 )
+    //                 ->leftJoin(
+    //                     "designations as dsg2",
+    //                     "dsg2.department_code",
+    //                     "=",
+    //                     DB::raw(
+    //                         "SUBSTRING_INDEX(SUBSTRING_INDEX(dsg.department_level2, '(', -1), ')', 1)",
+    //                     ),
+    //                 )
+    //                 ->leftJoin(
+    //                     "employees as emp",
+    //                     "emp.designation_code",
+    //                     "=",
+    //                     "dsg2.job_code",
+    //                 )
+    //                 ->where(
+    //                     "employees.designation_code",
+    //                     "=",
+    //                     $employee->designation_code,
+    //                 )
+    //                 ->where("dsg2.director_flag", "=", "F")
+    //                 ->get();
+    //
+    //             $director_id = "";
+    //
+    //             if ($cek_director_id->isNotEmpty()) {
+    //                 $director_id = $cek_director_id->first()->employee_id;
+    //             }
+    //
+    //             $total_ca = str_replace(".", "", $request->totalca);
+    //             $data_matrix_approvals = MatrixApproval::where("modul", "dns")
+    //                 ->where(
+    //                     "group_company",
+    //                     "like",
+    //                     "%" . $employee->group_company . "%",
+    //                 )
+    //                 ->where(
+    //                     "contribution_level_code",
+    //                     "like",
+    //                     "%" . $request->bb_perusahaan . "%",
+    //                 )
+    //                 ->where(
+    //                     "job_level",
+    //                     "like",
+    //                     "%" . $employee->job_level . "%",
+    //                 )
+    //                 ->whereRaw(
+    //                     '? BETWEEN CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+    //                     [$total_ca],
+    //                 )
+    //                 ->get();
+    //
+    //             // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
+    //             $data_approval_setting = ApprovalSetting::where("company_names", "like", "%" . $employee->group_company . "%")
+    //                 ->where(function ($query) use ($employee) {
+    //                     $query->where("contribution_level_codes", "like", "%" . $employee->contribution_level_code . "%")
+    //                         ->orWhere("contribution_level_codes", null);
+    //                 })
+    //                 ->where(function ($query) use ($employee) {
+    //                     $query->where("work_areas", "like", "%" . $employee->work_area_code . "%")
+    //                         ->orWhere("work_areas", null);
+    //                 })
+    //                 ->first();
+    //
+    //             foreach ($data_matrix_approvals as $data_matrix_approval) {
+    //                 if ($data_matrix_approval->employee_id == "cek_L1") {
+    //                     $employee_id = $managerL1;
+    //                 } elseif ($data_matrix_approval->employee_id == "cek_L2") {
+    //                     $employee_id = $managerL2;
+    //                 } elseif (
+    //                     $data_matrix_approval->employee_id == "cek_director"
+    //                 ) {
+    //                     $employee_id = $director_id;
+    //                 } else {
+    //                     $employee_id = $data_matrix_approval->employee_id;
+    //                 }
+    //
+    //                 // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
+    //                 if ($data_approval_setting) {
+    //                     if ($data_approval_setting->hcga_employee_id && ($data_matrix_approval->desc == "Dept Head HC GA" || $data_matrix_approval->desc == "HC GA")) {
+    //                         $employee_id = $data_approval_setting->hcga_employee_id;
+    //                     }
+    //
+    //                     if ($data_approval_setting->ktu_employee_id && $data_matrix_approval->desc == "Dept Head AR & AP") {
+    //                         $employee_id = $data_approval_setting->ktu_employee_id;
+    //                     }
+    //                 }
+    //
+    //                 if ($employee_id != null && $employee_id != "-") {
+    //                     $model_approval = new ca_approval();
+    //                     $model_approval->ca_id = $ca->id; // Use $ca->id instead of $request->id_ca
+    //                     $model_approval->role_name =
+    //                         $data_matrix_approval->desc;
+    //                     $model_approval->employee_id = $employee_id;
+    //                     $model_approval->layer = $data_matrix_approval->layer;
+    //                     $model_approval->approval_status = "Pending";
+    //
+    //                     // Simpan data ke database
+    //                     $model_approval->save();
+    //                 }
+    //                 // WE DON'T NEED THIS
+    //                 // $model_approval->save();
+    //             }
+    //         }
+    //     } else {
+    //         // If CA is not selected, remove existing CA transaction for this no_sppd
+    //         CATransaction::where("no_sppd", $oldNoSppd)
+    //             ->where("type_ca", "dns")
+    //             ->delete();
+    //     }
+    //
+    //     if ($request->ent === "Ya") {
+    //         $businessTripStatus = $request->input("status");
+    //         $ent = CATransaction::where("no_sppd", $oldNoSppd)
+    //             ->where("type_ca", "entr")
+    //             ->first();
+    //         if (!$ent) {
+    //             $ent = new CATransaction();
+    //             $businessTripStatus = $request->input("status");
+    //
+    //             $ent_id = (string) Str::uuid();
+    //             $ent->no_ca = $this->generateNoCa();
+    //         } else {
+    //             // Update the existing CA transaction
+    //             $ent->no_ca = $ent->no_ca; // Keep the existing no_ca
+    //         }
+    //
+    //         if ($statusValue === "Draft") {
+    //             // Set CA status to Draft
+    //             $entStatus = $ent->approval_status = "Draft";
+    //         } elseif ($statusValue === "Pending L1") {
+    //             // Set CA status to Pending
+    //             $entStatus = $ent->approval_status = "Pending";
+    //         }
+    //         // Assign values to $ent model
+    //         $ent->type_ca = "entr";
+    //         $ent->no_sppd = $oldNoSppd;
+    //         $ent->user_id = $userId;
+    //         $ent->unit = $request->divisi;
+    //         $ent->contribution_level_code = $request->bb_perusahaan;
+    //         $ent->destination = $request->tujuan;
+    //         $ent->others_location = $request->others_location;
+    //         $ent->ca_needs = $request->keperluan;
+    //         $ent->start_date = $request->mulai;
+    //         $ent->end_date = $request->kembali;
+    //         $ent->date_required = $request->date_required_1;
+    //         // $ent->declare_estimate = Carbon::parse($request->kembali)->addDays(3);
+    //         $ent->declare_estimate = $request->ca_decla;
+    //         // dd($request->ca_decla);
+    //         $ent->total_days = Carbon::parse($request->mulai)->diffInDays(
+    //             Carbon::parse($request->kembali),
+    //         );
+    //         $ent->total_ca = (int) str_replace(
+    //             ".",
+    //             "",
+    //             $request->total_ent_detail,
+    //         );
+    //         $ent->total_real = "0";
+    //         $ent->total_cost = (int) str_replace(
+    //             ".",
+    //             "",
+    //             $request->total_ent_detail,
+    //         );
+    //         $ent->approval_status = $entStatus;
+    //         $ent->approval_sett = $request->approval_sett
+    //             ? $request->approval_sett
+    //             : "";
+    //         $ent->approval_extend = $request->approval_extend
+    //             ? $request->approval_extend
+    //             : "";
+    //         $ent->created_by = $userId;
+    //
+    //         // Initialize arrays
+    //         $detail_e = [];
+    //         $relation_e = [];
+    //
+    //         if ($request->has("enter_type_e_detail")) {
+    //             foreach ($request->enter_type_e_detail as $key => $type) {
+    //                 $fee_detail = $request->enter_fee_e_detail[$key];
+    //                 $nominal = str_replace(
+    //                     ".",
+    //                     "",
+    //                     $request->nominal_e_detail[$key],
+    //                 ); // Menghapus titik dari nominal sebelum menyimpannya
+    //
+    //                 if (!empty($type) && !empty($nominal)) {
+    //                     $detail_e[] = [
+    //                         "type" => $type,
+    //                         "fee_detail" => $fee_detail,
+    //                         "nominal" => $nominal,
+    //                     ];
+    //                 }
+    //             }
+    //         }
+    //
+    //         // Mengumpulkan detail relation
+    //         if ($request->has("rname_e_relation")) {
+    //             foreach ($request->rname_e_relation as $key => $name) {
+    //                 $position = $request->rposition_e_relation[$key];
+    //                 $company = $request->rcompany_e_relation[$key];
+    //                 $purpose = $request->rpurpose_e_relation[$key];
+    //
+    //                 // Memastikan semua data yang diperlukan untuk relation terisi
+    //                 if (
+    //                     !empty($name) &&
+    //                     !empty($position) &&
+    //                     !empty($company) &&
+    //                     !empty($purpose)
+    //                 ) {
+    //                     $relation_e[] = [
+    //                         "name" => $name,
+    //                         "position" => $position,
+    //                         "company" => $company,
+    //                         "purpose" => $purpose,
+    //                         "relation_type" => array_filter(
+    //                             [
+    //                                 "Food" =>
+    //                                     !empty(
+    //                                         $request->food_e_relation[$key]
+    //                                     ) &&
+    //                                     $request->food_e_relation[$key] ===
+    //                                         "food",
+    //                                 "Transport" =>
+    //                                     !empty(
+    //                                         $request->transport_e_relation[$key]
+    //                                     ) &&
+    //                                     $request->transport_e_relation[$key] ===
+    //                                         "transport",
+    //                                 "Accommodation" =>
+    //                                     !empty(
+    //                                         $request->accommodation_e_relation[
+    //                                             $key
+    //                                         ]
+    //                                     ) &&
+    //                                     $request->accommodation_e_relation[
+    //                                         $key
+    //                                     ] === "accommodation",
+    //                                 "Gift" =>
+    //                                     !empty(
+    //                                         $request->gift_e_relation[$key]
+    //                                     ) &&
+    //                                     $request->gift_e_relation[$key] ===
+    //                                         "gift",
+    //                                 "Fund" =>
+    //                                     !empty(
+    //                                         $request->fund_e_relation[$key]
+    //                                     ) &&
+    //                                     $request->fund_e_relation[$key] ===
+    //                                         "fund",
+    //                                 "Meeting" =>
+    //                                     !empty(
+    //                                         $request->meeting_e_relation[$key]
+    //                                     ) &&
+    //                                     $request->meeting_e_relation[$key] ===
+    //                                         "meeting",
+    //                                 "Event" =>
+    //                                     !empty(
+    //                                         $request->event_e_relation[$key]
+    //                                     ) &&
+    //                                     $request->event_e_relation[$key] ===
+    //                                         "event",
+    //                             ],
+    //                             fn($checked) => $checked,
+    //                         ),
+    //                     ];
+    //                 }
+    //             }
+    //         }
+    //
+    //         // Gabungkan detail entertain dan relation, lalu masukkan ke detail_ca
+    //         $detail_ca = [
+    //             "detail_e" => $detail_e,
+    //             "relation_e" => $relation_e,
+    //         ];
+    //
+    //         $detail_ent = $detail_ca;
+    //         // dd($detail_ca);
+    //         $ent->detail_ca = json_encode($detail_ca);
+    //         $ent->declare_ca = json_encode($detail_ca);
+    //         $ent->save();
+    //
+    //         if ($statusValue !== "Draft") {
+    //             $model = $ent;
+    //
+    //             $model->status_id = $managerL1;
+    //
+    //             $cek_director_id = Employee::select([
+    //                 "dsg.department_level2",
+    //                 "dsg2.director_flag",
+    //                 DB::raw(
+    //                     "SUBSTRING_INDEX(SUBSTRING_INDEX(dsg.department_level2, '(', -1), ')', 1) AS department_director",
+    //                 ),
+    //                 "dsg2.designation_name",
+    //                 "dsg2.job_code",
+    //                 "emp.fullname",
+    //                 "emp.employee_id",
+    //             ])
+    //                 ->leftJoin(
+    //                     "designations as dsg",
+    //                     "dsg.job_code",
+    //                     "=",
+    //                     "employees.designation_code",
+    //                 )
+    //                 ->leftJoin(
+    //                     "designations as dsg2",
+    //                     "dsg2.department_code",
+    //                     "=",
+    //                     DB::raw(
+    //                         "SUBSTRING_INDEX(SUBSTRING_INDEX(dsg.department_level2, '(', -1), ')', 1)",
+    //                     ),
+    //                 )
+    //                 ->leftJoin(
+    //                     "employees as emp",
+    //                     "emp.designation_code",
+    //                     "=",
+    //                     "dsg2.job_code",
+    //                 )
+    //                 ->where(
+    //                     "employees.designation_code",
+    //                     "=",
+    //                     $employee->designation_code,
+    //                 )
+    //                 ->where("dsg2.director_flag", "=", "F")
+    //                 ->get();
+    //
+    //             $director_id = "";
+    //
+    //             if ($cek_director_id->isNotEmpty()) {
+    //                 $director_id = $cek_director_id->first()->employee_id;
+    //             }
+    //             //cek matrix approval
+    //
+    //             $total_ca = str_replace(".", "", $request->total_ent_detail);
+    //             // dd($total_ca);
+    //             // dd($employee->group_company);
+    //             // dd($request->bb_perusahaan);
+    //             $data_matrix_approvals = MatrixApproval::where("modul", "dns")
+    //                 ->where(
+    //                     "group_company",
+    //                     "like",
+    //                     "%" . $employee->group_company . "%",
+    //                 )
+    //                 ->where(
+    //                     "contribution_level_code",
+    //                     "like",
+    //                     "%" . $request->bb_perusahaan . "%",
+    //                 )
+    //                 ->where(
+    //                     "job_level",
+    //                     "like",
+    //                     "%" . $employee->job_level . "%",
+    //                 )
+    //                 ->whereRaw(
+    //                     '
+    //         ? BETWEEN
+    //         CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND
+    //         CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+    //                     [$total_ca],
+    //                 )
+    //                 ->get();
+    //
+    //             // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
+    //             $data_approval_setting = ApprovalSetting::where("company_names", "like", "%" . $employee->group_company . "%")
+    //                 ->where(function ($query) use ($employee) {
+    //                     $query->where("contribution_level_codes", "like", "%" . $employee->contribution_level_code . "%")
+    //                         ->orWhere("contribution_level_codes", null);
+    //                 })
+    //                 ->where(function ($query) use ($employee) {
+    //                     $query->where("work_areas", "like", "%" . $employee->work_area_code . "%")
+    //                         ->orWhere("work_areas", null);
+    //                 })
+    //                 ->first();
+    //
+    //             foreach ($data_matrix_approvals as $data_matrix_approval) {
+    //                 if ($data_matrix_approval->employee_id == "cek_L1") {
+    //                     $employee_id = $managerL1;
+    //                 } elseif ($data_matrix_approval->employee_id == "cek_L2") {
+    //                     $employee_id = $managerL2;
+    //                 } elseif (
+    //                     $data_matrix_approval->employee_id == "cek_director"
+    //                 ) {
+    //                     $employee_id = $director_id;
+    //                 } else {
+    //                     $employee_id = $data_matrix_approval->employee_id;
+    //                 }
+    //
+    //                 // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
+    //                 if ($data_approval_setting) {
+    //                     if ($data_approval_setting->hcga_employee_id && ($data_matrix_approval->desc == "Dept Head HC GA" || $data_matrix_approval->desc == "HC GA")) {
+    //                         $employee_id = $data_approval_setting->hcga_employee_id;
+    //                     }
+    //
+    //                     if ($data_approval_setting->ktu_employee_id && $data_matrix_approval->desc == "Dept Head AR & AP") {
+    //                         $employee_id = $data_approval_setting->ktu_employee_id;
+    //                     }
+    //                 }
+    //
+    //                 if ($employee_id != null && $employee_id != "-") {
+    //                     $model_approval = new ca_approval();
+    //                     $model_approval->ca_id = $ent->id;
+    //                     $model_approval->role_name =
+    //                         $data_matrix_approval->desc;
+    //                     $model_approval->employee_id = $employee_id;
+    //                     $model_approval->layer = $data_matrix_approval->layer;
+    //                     $model_approval->approval_status = "Pending";
+    //
+    //                     // Simpan data ke database
+    //                     $model_approval->save();
+    //                 }
+    //
+    //                 // WE DON'T NEED THIS
+    //                 // $model_approval->save();
+    //             }
+    //             $ent->save();
+    //         }
+    //     } else {
+    //         // If CA is not selected, remove existing CA transaction for this no_sppd
+    //         CATransaction::where("no_sppd", $oldNoSppd)
+    //             ->where("type_ca", "entr")
+    //             ->delete();
+    //     }
+    //
+    //     if ($statusValue !== "Draft") {
+    //         // Get manager email
+    //         $managerEmail = Employee::where("employee_id", $managerL1)
+    //             ->pluck("email")
+    //             ->first();
+    //         // $managerEmail = "erzie.aldrian02@gmail.com";
+    //         $managerName = Employee::where("employee_id", $managerL1)
+    //             ->pluck("fullname")
+    //             ->first();
+    //         $group_company = Employee::where("id", $employee->id)
+    //             ->pluck("group_company")
+    //             ->first();
+    //
+    //         $imagePath = public_path("images/kop.jpg");
+    //         $imageContent = file_get_contents($imagePath);
+    //         $employeeName = Employee::where("id", $n->user_id)
+    //             ->pluck("fullname")
+    //             ->first();
+    //         $base64Image =
+    //             "data:image/png;base64," . base64_encode($imageContent);
+    //         $textNotification =
+    //             "requesting a Business Travel and waiting for your approval with the following details :";
+    //         $isEnt = $request->ent === "Ya";
+    //         $isCa = $request->ca === "Ya";
+    //
+    //         if ($managerEmail) {
+    //             $detail_ca_ntf = isset($detail_ca_ntf) ? $detail_ca_ntf : [];
+    //             $detail_ent = isset($detail_ent) ? $detail_ent : [];
+    //             $caDetails = [
+    //                 "total_days_perdiem" => array_sum(
+    //                     array_column(
+    //                         $detail_ca_ntf["detail_perdiem"] ?? [],
+    //                         "total_days",
+    //                     ),
+    //                 ),
+    //                 "total_amount_perdiem" => array_sum(
+    //                     array_column(
+    //                         $detail_ca_ntf["detail_perdiem"] ?? [],
+    //                         "nominal",
+    //                     ),
+    //                 ),
+    //
+    //                 "total_days_transport" => count(
+    //                     $detail_ca_ntf["detail_transport"] ?? [],
+    //                 ),
+    //                 "total_amount_transport" => array_sum(
+    //                     array_column(
+    //                         $detail_ca_ntf["detail_transport"] ?? [],
+    //                         "nominal",
+    //                     ),
+    //                 ),
+    //
+    //                 "total_days_accommodation" => array_sum(
+    //                     array_column(
+    //                         $detail_ca_ntf["detail_penginapan"] ?? [],
+    //                         "total_days",
+    //                     ),
+    //                 ),
+    //                 "total_amount_accommodation" => array_sum(
+    //                     array_column(
+    //                         $detail_ca_ntf["detail_penginapan"] ?? [],
+    //                         "nominal",
+    //                     ),
+    //                 ),
+    //
+    //                 "total_days_others" => count(
+    //                     $detail_ca_ntf["detail_lainnya"] ?? [],
+    //                 ),
+    //                 "total_amount_others" => array_sum(
+    //                     array_column(
+    //                         $detail_ca_ntf["detail_lainnya"] ?? [],
+    //                         "nominal",
+    //                     ),
+    //                 ),
+    //
+    //                 "total_days_meals" => count(
+    //                     $detail_ca_ntf["detail_meals"] ?? [],
+    //                 ),
+    //                 "total_amount_meals" => array_sum(
+    //                     array_column(
+    //                         $detail_ca_ntf["detail_meals"] ?? [],
+    //                         "nominal",
+    //                     ),
+    //                 ),
+    //             ];
+    //             $entDetails = [
+    //                 "total_amount_ent" => array_sum(
+    //                     array_column($detail_ent["detail_e"] ?? [], "nominal"),
+    //                 ),
+    //             ];
+    //             // Fetch ticket and hotel details with proper conditions
+    //             $ticketDetails = Tiket::where("no_sppd", $n->no_sppd)
+    //                 ->where(function ($query) {
+    //                     $query
+    //                         ->where("tkt_only", "!=", "Y")
+    //                         ->orWhereNull("tkt_only"); // This handles the case where tkt_only is null
+    //                 })
+    //                 ->get();
+    //
+    //             $hotelDetails = Hotel::where("no_sppd", $n->no_sppd)
+    //                 ->where(function ($query) {
+    //                     $query
+    //                         ->where("hotel_only", "!=", "Y")
+    //                         ->orWhereNull("hotel_only"); // This handles the case where hotel_only is null
+    //                 })
+    //                 ->get();
+    //
+    //             $messDetails = Mess::where("no_sppd", $n->no_sppd)
+    //                 ->where(function ($query) {
+    //                     $query
+    //                         ->where("mess_only", "!=", "Y")
+    //                         ->orWhereNull("mess_only"); // This handles the case where hotel_only is null
+    //                 })
+    //                 ->get();
+    //
+    //             $taksiDetails = Taksi::where("no_sppd", $n->no_sppd)->first();
+    //             $approvalLink = route("approve.business.trip", [
+    //                 "id" => urlencode($n->id),
+    //                 "manager_id" => $n->manager_l1_id,
+    //                 "status" => "Pending L2",
+    //             ]);
+    //
+    //             $revisionLink = route("revision.link", [
+    //                 "id" => urlencode($n->id),
+    //                 "manager_id" => $n->manager_l1_id,
+    //                 "status" => "Request Revision",
+    //             ]);
+    //
+    //             $rejectionLink = route("reject.link", [
+    //                 "id" => urlencode($n->id),
+    //                 "manager_id" => $n->manager_l1_id,
+    //                 "status" => "Rejected",
+    //             ]);
+    //
+    //             // Send an email with the detailed business trip information
+    //             try {
+    //                 Mail::to($managerEmail)
+    //                     ->bcc("dali.kewara@kpn-corp.com")
+    //                     ->send(
+    //                         new BusinessTripNotification(
+    //                             $n,
+    //                             $hotelDetails, // Pass hotel details
+    //                             $ticketDetails,
+    //                             $taksiDetails,
+    //                             $caDetails,
+    //                             $managerName,
+    //                             $approvalLink,
+    //                             $revisionLink,
+    //                             $rejectionLink,
+    //                             $employeeName,
+    //                             $base64Image,
+    //                             $textNotification,
+    //                             $isEnt,
+    //                             $isCa,
+    //                             $entDetails,
+    //                             $group_company,
+    //                             $messDetails,
+    //                         ),
+    //                     );
+    //             } catch (\Exception $e) {
+    //                 Log::error(
+    //                     "Email Create Business Travel tidak terkirim: " .
+    //                         $e->getMessage() .
+    //                         " | File: " .
+    //                         $e->getFile() .
+    //                         " | Line: " .
+    //                         $e->getLine(),
+    //                 );
+    //                 Log::info("messDetails: " . json_encode($messDetails));
+    //             }
+    //         }
+    //     }
+    //
+    //     return redirect("/businessTrip")->with(
+    //         "success",
+    //         "Business Travel updated successfully",
+    //     );
+    // }
 
     public function update(Request $request, $id)
     {
@@ -548,10 +2165,10 @@ class BusinessTripController extends Controller
         $oldNoSppd = $n->no_sppd;
         $userId = Auth::id();
         $employee = Employee::where("id", $userId)->first();
-        if (
-            $employee->group_company == "Plantations" ||
-            $employee->group_company == "KPN Plantations"
-        ) {
+        if (in_array(strtolower($employee->group_company), [
+            "plantations",
+            "kpn plantations"
+        ])) {
             $allowance = "Perdiem";
         } else {
             $allowance = "Allowance";
@@ -561,6 +2178,12 @@ class BusinessTripController extends Controller
 
         $managerL1 = $deptHeadManager->employee_id;
         $managerL2 = $deptHeadManager->manager_l1_id;
+
+        $specialCaseApprovals = $this->specialCaseApproval($employee);
+        if ($specialCaseApprovals) {
+            $managerL1 = $specialCaseApprovals["l1"];
+            $managerL2 = $specialCaseApprovals["l2"];
+        }
 
         $isJobLevel = MatrixApproval::where("modul", "businesstrip")
             ->where(
@@ -886,7 +2509,7 @@ class BusinessTripController extends Controller
             // Get all existing tickets for this business trip
             $existingTickets = Tiket::where("no_sppd", $oldNoSppd)
                 ->get()
-                ->keyBy("noktp_tkt");
+                ->keyBy("id");
 
             $newNoTkt = null;
             // If there are existing tickets, use the first one’s no_tkt
@@ -899,6 +2522,7 @@ class BusinessTripController extends Controller
 
             if ($request->jns_dinas === "dalam kota") {
                 $ticketFields = [
+                    "id_tkt" => $request->id_tkt_dalam_kota,
                     "noktp_tkt" => $request->noktp_tkt_dalam_kota,
                     "dari_tkt" => $request->dari_tkt_dalam_kota,
                     "ke_tkt" => $request->ke_tkt_dalam_kota,
@@ -909,9 +2533,12 @@ class BusinessTripController extends Controller
                     "jenis_tkt" => $request->jenis_tkt_dalam_kota,
                     "type_tkt" => $request->type_tkt_dalam_kota,
                     "ket_tkt" => $request->ket_tkt_dalam_kota,
+                    "others_dari_tkt" => $request->others_dari_tkt_dalam_kota,
+                    "others_ke_tkt" => $request->others_ke_tkt_dalam_kota,
                 ];
             } else {
                 $ticketFields = [
+                    "id_tkt" => $request->id_tkt,
                     "noktp_tkt" => $request->noktp_tkt,
                     "dari_tkt" => $request->dari_tkt,
                     "ke_tkt" => $request->ke_tkt,
@@ -922,6 +2549,8 @@ class BusinessTripController extends Controller
                     "jenis_tkt" => $request->jenis_tkt,
                     "type_tkt" => $request->type_tkt,
                     "ket_tkt" => $request->ket_tkt,
+                    "others_dari_tkt" => $request->others_dari_tkt,
+                    "others_ke_tkt" => $request->others_ke_tkt,
                 ];
             }
 
@@ -932,6 +2561,7 @@ class BusinessTripController extends Controller
                         "no_sppd" => $oldNoSppd,
                         "user_id" => Auth::id(),
                         "unit" => $request->divisi,
+                        "noktp_tkt" => $value,
                         "dari_tkt" => $ticketFields["dari_tkt"][$key] ?? null,
                         "ke_tkt" => $ticketFields["ke_tkt"][$key] ?? null,
                         "tgl_brkt_tkt" =>
@@ -960,7 +2590,7 @@ class BusinessTripController extends Controller
                     // dd($ticketData);
 
                     // Fetch employee data to get jk_tkt
-                    $employee_data = Employee::where("ktp", $value)->first();
+                    $employee_data = Employee::findByKtp($value);
 
                     if (!$employee_data) {
                         return redirect()
@@ -971,18 +2601,39 @@ class BusinessTripController extends Controller
                     // Ensure jk_tkt is included in the data
                     $ticketData["jk_tkt"] = $employee_data->gender ?? null;
                     $ticketData["np_tkt"] = $employee_data->fullname ?? null;
-                    $ticketData["tlp_tkt"] =
-                        $employee_data->personal_mobile_number ?? null;
+                    $ticketData["tlp_tkt"] = $employee_data->personal_mobile_number ?? null;
 
-                    if (isset($existingTickets[$value])) {
+                    if (!empty($ticketFields["others_dari_tkt"][$key])) {
+                        $ticketData["dari_tkt"] = $ticketFields["others_dari_tkt"][$key];
+                    }
+
+                    if (!empty($ticketFields["others_ke_tkt"][$key])) {
+                        $ticketData["ke_tkt"] = $ticketFields["others_ke_tkt"][$key];
+                    }
+
+                    $ticketId = $ticketFields["id_tkt"][$key] ?? null;
+                    if ($ticketFields["id_tkt"] === null) {
+                        // Form opened before ticket ids were submitted: match by KTP
+                        $ticketId = $existingTickets->firstWhere(
+                            "noktp_tkt",
+                            $value,
+                        )?->id;
+                    }
+
+                    // Take the ticket out of the list so each one is updated only once
+                    $existingTicket = $ticketId
+                        ? $existingTickets->pull($ticketId)
+                        : null;
+
+                    if ($existingTicket) {
                         // Update existing ticket
-                        $existingTicket = $existingTickets[$value];
                         $existingTicket->update($ticketData);
+                        $processedTicketIds[] = $existingTicket->id;
                     } else {
                         if (!$newNoTkt) {
                             $newNoTkt = $this->generateNoSppdTkt();
                         }
-                        Tiket::create(
+                        $newTicket = Tiket::create(
                             array_merge($ticketData, [
                                 "id" => (string) Str::uuid(),
                                 "no_tkt" => $newNoTkt, // Assign the generated no_tkt
@@ -995,15 +2646,13 @@ class BusinessTripController extends Controller
                                         : $managerL2,
                             ]),
                         );
+                        $processedTicketIds[] = $newTicket->id;
                     }
-
-                    // Track the processed ticket IDs
-                    $processedTicketIds[] = $value;
                 }
             }
             // Remove tickets that are no longer in the request
             Tiket::where("no_sppd", $oldNoSppd)
-                ->whereNotIn("noktp_tkt", $processedTicketIds)
+                ->whereNotIn("id", $processedTicketIds)
                 ->delete();
         } else {
             // Remove all tickets if not selected
@@ -1343,6 +2992,42 @@ class BusinessTripController extends Controller
                     )
                     ->get();
 
+                $data_matrix_approvals_specific_employee = MatrixApproval::where(
+                        "modul",
+                        "like",
+                        "%dns%"
+                    )
+                    ->where(
+                        "specific_employee_id",
+                        $employee->employee_id
+                    )
+                    ->whereRaw(
+                        '? BETWEEN CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+                        [$total_ca],
+                    )
+                    ->get();
+
+                $data_matrix_approvals_specific_office_location = MatrixApproval::where(
+                        "modul",
+                        "like",
+                        "%dns%"
+                    )
+                    ->where(
+                        "group_company",
+                        "like",
+                        "%" . $employee->group_company . "%",
+                    )
+                    ->where(
+                        "specific_office_location",
+                        "like",
+                        "%" . $employee->office_area . "%",
+                    )
+                    ->whereRaw(
+                        '? BETWEEN CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+                        [$total_ca],
+                    )
+                    ->get();
+
                 // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
                 $data_approval_setting = ApprovalSetting::where("company_names", "like", "%" . $employee->group_company . "%")
                     ->where(function ($query) use ($employee) {
@@ -1355,7 +3040,15 @@ class BusinessTripController extends Controller
                     })
                     ->first();
 
-                foreach ($data_matrix_approvals as $data_matrix_approval) {
+                if ($data_matrix_approvals_specific_employee->isNotEmpty()) {
+                    $used_data_matrix_approvals = $data_matrix_approvals_specific_employee;
+                } else if ($data_matrix_approvals_specific_office_location->isNotEmpty()) {
+                    $used_data_matrix_approvals = $data_matrix_approvals_specific_office_location;
+                } else {
+                    $used_data_matrix_approvals = $data_matrix_approvals;
+                }
+
+                foreach ($used_data_matrix_approvals as $data_matrix_approval) {
                     if ($data_matrix_approval->employee_id == "cek_L1") {
                         $employee_id = $managerL1;
                     } elseif ($data_matrix_approval->employee_id == "cek_L2") {
@@ -1369,7 +3062,7 @@ class BusinessTripController extends Controller
                     }
 
                     // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
-                    if ($data_approval_setting) {
+                    if ($data_approval_setting && $data_matrix_approvals_specific_employee->isEmpty()) {
                         if ($data_approval_setting->hcga_employee_id && ($data_matrix_approval->desc == "Dept Head HC GA" || $data_matrix_approval->desc == "HC GA")) {
                             $employee_id = $data_approval_setting->hcga_employee_id;
                         }
@@ -1379,7 +3072,7 @@ class BusinessTripController extends Controller
                         }
                     }
 
-                    if ($employee_id != null) {
+                    if ($employee_id != null && $employee_id != "-") {
                         $model_approval = new ca_approval();
                         $model_approval->ca_id = $ca->id; // Use $ca->id instead of $request->id_ca
                         $model_approval->role_name =
@@ -1652,6 +3345,48 @@ class BusinessTripController extends Controller
                     )
                     ->get();
 
+                $data_matrix_approvals_specific_employee = MatrixApproval::where(
+                        "modul",
+                        "like",
+                        "%dns%"
+                    )
+                    ->where(
+                        "specific_employee_id",
+                        $employee->employee_id
+                    )
+                    ->whereRaw(
+                        '
+            ? BETWEEN
+            CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND
+            CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+                        [$total_ca],
+                    )
+                    ->get();
+
+                $data_matrix_approvals_specific_office_location = MatrixApproval::where(
+                        "modul",
+                        "like",
+                        "%dns%"
+                    )
+                    ->where(
+                        "group_company",
+                        "like",
+                        "%" . $employee->group_company . "%",
+                    )
+                    ->where(
+                        "specific_office_location",
+                        "like",
+                        "%" . $employee->office_area . "%",
+                    )
+                    ->whereRaw(
+                        '
+            ? BETWEEN
+            CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND
+            CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+                        [$total_ca],
+                    )
+                    ->get();
+
                 // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
                 $data_approval_setting = ApprovalSetting::where("company_names", "like", "%" . $employee->group_company . "%")
                     ->where(function ($query) use ($employee) {
@@ -1664,7 +3399,15 @@ class BusinessTripController extends Controller
                     })
                     ->first();
 
-                foreach ($data_matrix_approvals as $data_matrix_approval) {
+                if ($data_matrix_approvals_specific_employee->isNotEmpty()) {
+                    $used_data_matrix_approvals = $data_matrix_approvals_specific_employee;
+                } else if ($data_matrix_approvals_specific_office_location->isNotEmpty()) {
+                    $used_data_matrix_approvals = $data_matrix_approvals_specific_office_location;
+                } else {
+                    $used_data_matrix_approvals = $data_matrix_approvals;
+                }
+
+                foreach ($used_data_matrix_approvals as $data_matrix_approval) {
                     if ($data_matrix_approval->employee_id == "cek_L1") {
                         $employee_id = $managerL1;
                     } elseif ($data_matrix_approval->employee_id == "cek_L2") {
@@ -1678,7 +3421,7 @@ class BusinessTripController extends Controller
                     }
 
                     // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
-                    if ($data_approval_setting) {
+                    if ($data_approval_setting && $data_matrix_approvals_specific_employee->isEmpty()) {
                         if ($data_approval_setting->hcga_employee_id && ($data_matrix_approval->desc == "Dept Head HC GA" || $data_matrix_approval->desc == "HC GA")) {
                             $employee_id = $data_approval_setting->hcga_employee_id;
                         }
@@ -1688,7 +3431,7 @@ class BusinessTripController extends Controller
                         }
                     }
 
-                    if ($employee_id != null) {
+                    if ($employee_id != null && $employee_id != "-") {
                         $model_approval = new ca_approval();
                         $model_approval->ca_id = $ent->id;
                         $model_approval->role_name =
@@ -1897,10 +3640,10 @@ class BusinessTripController extends Controller
         $n = BusinessTrip::find($id);
         $userId = Auth::id();
         $employee_data = Employee::where("id", $userId)->first();
-        if (
-            $employee_data->group_company == "Plantations" ||
-            $employee_data->group_company == "KPN Plantations"
-        ) {
+        if (in_array(strtolower($employee_data->group_company), [
+            "plantations",
+            "kpn plantations"
+        ])) {
             $allowance = "Perdiem";
         } else {
             $allowance = "Allowance";
@@ -2081,11 +3824,24 @@ class BusinessTripController extends Controller
         $userId = Auth::id();
         $employee = Employee::where("id", $userId)->first();
         $isRestricted = ($employee->job_level < 8);
+        $oldNoDeclaration = $n->no_declaration;
+        $newNoDeclaration = $this->generateNoDeclaration();
+        $noDeclaration = $newNoDeclaration;
+
+        if (!empty($oldNoDeclaration)) {
+            $noDeclaration = $oldNoDeclaration;
+        }
 
         $deptHeadManager = $this->findDepartmentHead($employee);
 
         $managerL1 = $deptHeadManager->employee_id;
         $managerL2 = $deptHeadManager->manager_l1_id;
+
+        $specialCaseApprovals = $this->specialCaseApproval($employee);
+        if ($specialCaseApprovals) {
+            $managerL1 = $specialCaseApprovals["l1"];
+            $managerL2 = $specialCaseApprovals["l2"];
+        }
 
         // Handle "CA Transaction" update
         $caRecords = CATransaction::where("no_sppd", $oldNoSppd)->get();
@@ -2151,6 +3907,8 @@ class BusinessTripController extends Controller
             }
         }
 
+        // GO
+
         if ($caRecords->isEmpty()) {
             if ($entrTab == false && $request->totalca > 0) {
                 // Create a new CA transaction if it doesn't exist
@@ -2159,6 +3917,13 @@ class BusinessTripController extends Controller
 
                 $entId = $ent->id = (string) Str::uuid();
                 $ent->no_ca = $this->generateNoCa();
+
+                if (in_array(strtolower($employee_data->group_company), [
+                    "property"
+                ])) {
+                    $ent->no_declaration = $noDeclaration;
+                }
+
                 $ent->no_sppd = $oldNoSppd;
                 $ent->unit = $request->divisi;
                 $ent->contribution_level_code = $request->bb_perusahaan;
@@ -2354,6 +4119,13 @@ class BusinessTripController extends Controller
 
                 $caId = $ca->id = (string) Str::uuid();
                 $ca->no_ca = $this->generateNoCa();
+
+                if (in_array(strtolower($employee_data->group_company), [
+                    "property"
+                ])) {
+                    $ca->no_declaration = $noDeclaration;
+                }
+
                 $ca->no_sppd = $oldNoSppd;
                 $ca->unit = $request->divisi;
                 $ca->contribution_level_code = $request->bb_perusahaan;
@@ -2593,37 +4365,39 @@ class BusinessTripController extends Controller
                         }
                     }
                 }
-                if ($request->has("start_bt_meals")) {
-                    foreach ($request->start_bt_meals as $key => $startDate) {
-                        $endDate = $request->end_bt_meals[$key] ?? "";
-                        $totalDays = $request->total_days_bt_meals[$key] ?? "";
-                        $companyCode = $request->company_bt_meals[$key] ?? "";
-                        $nominal = str_replace(
-                            ".",
-                            "",
-                            $request->nominal_bt_meals[$key] ?? "0",
-                        );
-                        $keterangan = $request->keterangan_bt_meals[$key] ?? "";
 
-                        if (
-                            !empty($startDate) &&
-                            !empty($endDate) &&
-                            !empty($totalDays) &&
-                            !empty($hotelName) &&
-                            !empty($companyCode) &&
-                            !empty($nominal)
-                        ) {
-                            $detail_meals[] = [
-                                "start_date" => $startDate,
-                                "end_date" => $endDate,
-                                "total_days" => $totalDays,
-                                "company_code" => $companyCode,
-                                "nominal" => $nominal,
-                                "keterangan" => $keterangan,
-                            ];
-                        }
-                    }
-                }
+                // THIS IS NOT REQUIRED
+                // if ($request->has("start_bt_meals")) {
+                //     foreach ($request->start_bt_meals as $key => $startDate) {
+                //         $endDate = $request->end_bt_meals[$key] ?? "";
+                //         $totalDays = $request->total_days_bt_meals[$key] ?? "";
+                //         $companyCode = $request->company_bt_meals[$key] ?? "";
+                //         $nominal = str_replace(
+                //             ".",
+                //             "",
+                //             $request->nominal_bt_meals[$key] ?? "0",
+                //         );
+                //         $keterangan = $request->keterangan_bt_meals[$key] ?? "";
+
+                //         if (
+                //             !empty($startDate) &&
+                //             !empty($endDate) &&
+                //             !empty($totalDays) &&
+                //             !empty($hotelName) &&
+                //             !empty($companyCode) &&
+                //             !empty($nominal)
+                //         ) {
+                //             $detail_meals[] = [
+                //                 "start_date" => $startDate,
+                //                 "end_date" => $endDate,
+                //                 "total_days" => $totalDays,
+                //                 "company_code" => $companyCode,
+                //                 "nominal" => $nominal,
+                //                 "keterangan" => $keterangan,
+                //             ];
+                //         }
+                //     }
+                // }
 
                 // Gabungkan detail entertain dan relation, lalu masukkan ke detail_ca
                 $declare_ca = [
@@ -2650,6 +4424,9 @@ class BusinessTripController extends Controller
                 $ent->save();
             }
         }
+
+        // GO
+
         if ($caRecords) {
             foreach ($caRecords as $ca) {
                 // Assign or update values to $ca model
@@ -2658,6 +4435,14 @@ class BusinessTripController extends Controller
                     $ca->no_sppd = $oldNoSppd;
                     $ca->user_id = $userId;
                     $caId = $ca->id;
+
+                    if (in_array(strtolower($employee_data->group_company), [
+                        "property"
+                    ])) {
+                        if (empty($ca->no_declaration)) {
+                            $ca->no_declaration = $noDeclaration;
+                        }
+                    }
 
                     // Update approval_status based on the status value from the request
                     if ($statusValue === "Declaration L1") {
@@ -2912,6 +4697,14 @@ class BusinessTripController extends Controller
                     $ca->user_id = $userId;
                     $caId = $ca->id;
 
+                    if (in_array(strtolower($employee_data->group_company), [
+                        "property"
+                    ])) {
+                        if (empty($ca->no_declaration)) {
+                            $ca->no_declaration = $noDeclaration;
+                        }
+                    }
+
                     // Update approval_status based on the status value from the request
                     if ($statusValue === "Declaration L1") {
                         $ca->approval_sett = "Pending";
@@ -3114,6 +4907,14 @@ class BusinessTripController extends Controller
                     );
                     $ca->total_cost =
                         -1 * (int) str_replace(".", "", $ca->total_real);
+
+                    if (in_array(strtolower($employee_data->group_company), [
+                        "property"
+                    ])) {
+                        if (empty($ca->no_declaration)) {
+                            $ca->no_declaration = $noDeclaration;
+                        }
+                    }
 
                     // dd($ca->total_real, $ca->total_cost);
 
@@ -3326,6 +5127,14 @@ class BusinessTripController extends Controller
                     );
                     $ca->total_cost =
                         -1 * (int) str_replace(".", "", $ca->total_real);
+
+                    if (in_array(strtolower($employee_data->group_company), [
+                        "property"
+                    ])) {
+                        if (empty($ca->no_declaration)) {
+                            $ca->no_declaration = $noDeclaration;
+                        }
+                    }
 
                     // dd($ca->total_real, $ca->total_cost);
 
@@ -3550,43 +5359,45 @@ class BusinessTripController extends Controller
                             }
                         }
                     }
-                    if ($request->has("start_bt_meals")) {
-                        foreach (
-                            $request->start_bt_meals
-                            as $key => $startDate
-                        ) {
-                            $endDate = $request->end_bt_meals[$key] ?? "";
-                            $totalDays =
-                                $request->total_days_bt_meals[$key] ?? "";
-                            $companyCode =
-                                $request->company_bt_meals[$key] ?? "";
-                            $nominal = str_replace(
-                                ".",
-                                "",
-                                $request->nominal_bt_meals[$key] ?? "0",
-                            );
-                            $keterangan =
-                                $request->keterangan_bt_meals[$key] ?? "";
 
-                            if (
-                                !empty($startDate) &&
-                                !empty($endDate) &&
-                                !empty($totalDays) &&
-                                !empty($hotelName) &&
-                                !empty($companyCode) &&
-                                !empty($nominal)
-                            ) {
-                                $detail_meals[] = [
-                                    "start_date" => $startDate,
-                                    "end_date" => $endDate,
-                                    "total_days" => $totalDays,
-                                    "company_code" => $companyCode,
-                                    "nominal" => $nominal,
-                                    "keterangan" => $keterangan,
-                                ];
-                            }
-                        }
-                    }
+                    // THIS IS NOT REQUIRED
+                    // if ($request->has("start_bt_meals")) {
+                    //     foreach (
+                    //         $request->start_bt_meals
+                    //         as $key => $startDate
+                    //     ) {
+                    //         $endDate = $request->end_bt_meals[$key] ?? "";
+                    //         $totalDays =
+                    //             $request->total_days_bt_meals[$key] ?? "";
+                    //         $companyCode =
+                    //             $request->company_bt_meals[$key] ?? "";
+                    //         $nominal = str_replace(
+                    //             ".",
+                    //             "",
+                    //             $request->nominal_bt_meals[$key] ?? "0",
+                    //         );
+                    //         $keterangan =
+                    //             $request->keterangan_bt_meals[$key] ?? "";
+
+                    //         if (
+                    //             !empty($startDate) &&
+                    //             !empty($endDate) &&
+                    //             !empty($totalDays) &&
+                    //             !empty($hotelName) &&
+                    //             !empty($companyCode) &&
+                    //             !empty($nominal)
+                    //         ) {
+                    //             $detail_meals[] = [
+                    //                 "start_date" => $startDate,
+                    //                 "end_date" => $endDate,
+                    //                 "total_days" => $totalDays,
+                    //                 "company_code" => $companyCode,
+                    //                 "nominal" => $nominal,
+                    //                 "keterangan" => $keterangan,
+                    //             ];
+                    //         }
+                    //     }
+                    // }
 
                     // Gabungkan detail entertain dan relation, lalu masukkan ke detail_ca
                     $declare_ca = [
@@ -3612,9 +5423,19 @@ class BusinessTripController extends Controller
             }
         }
         // Update the status field in the BusinessTrip record
-        $n->update([
-            "status" => $statusValue,
-        ]);
+        if (in_array(strtolower($employee_data->group_company), [
+            "property"
+        ])) {
+            $n->update([
+                "no_declaration" => $noDeclaration,
+                "status" => $statusValue,
+            ]);
+        } else {
+            $n->update([
+                "status" => $statusValue,
+            ]);
+        }
+
         // Only proceed with approval process if not 'Declaration Draft'
         if ($statusValue !== "Declaration Draft") {
             $cek_director_id = Employee::select([
@@ -3690,6 +5511,42 @@ class BusinessTripController extends Controller
                     )
                     ->get();
 
+                $data_matrix_approvals_specific_employee = MatrixApproval::where(
+                        "modul",
+                        "like",
+                        "%dns%"
+                    )
+                    ->where(
+                        "specific_employee_id",
+                        $employee->employee_id
+                    )
+                    ->whereRaw(
+                        '? BETWEEN CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+                        [$total_ca],
+                    )
+                    ->get();
+
+                $data_matrix_approvals_specific_office_location = MatrixApproval::where(
+                        "modul",
+                        "like",
+                        "%dns%"
+                    )
+                    ->where(
+                        "group_company",
+                        "like",
+                        "%" . $employee->group_company . "%",
+                    )
+                    ->where(
+                        "specific_office_location",
+                        "like",
+                        "%" . $employee->office_area . "%",
+                    )
+                    ->whereRaw(
+                        '? BETWEEN CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+                        [$total_ca],
+                    )
+                    ->get();
+
                 // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
                 $data_approval_setting = ApprovalSetting::where("company_names", "like", "%" . $employee->group_company . "%")
                     ->where(function ($query) use ($employee) {
@@ -3702,7 +5559,15 @@ class BusinessTripController extends Controller
                     })
                     ->first();
 
-                foreach ($data_matrix_approvals as $data_matrix_approval) {
+                if ($data_matrix_approvals_specific_employee->isNotEmpty()) {
+                    $used_data_matrix_approvals = $data_matrix_approvals_specific_employee;
+                } else if ($data_matrix_approvals_specific_office_location->isNotEmpty()) {
+                    $used_data_matrix_approvals = $data_matrix_approvals_specific_office_location;
+                } else {
+                    $used_data_matrix_approvals = $data_matrix_approvals;
+                }
+
+                foreach ($used_data_matrix_approvals as $data_matrix_approval) {
                     if ($data_matrix_approval->employee_id == "cek_L1") {
                         $employee_id = $managerL1;
                     } elseif ($data_matrix_approval->employee_id == "cek_L2") {
@@ -3716,7 +5581,7 @@ class BusinessTripController extends Controller
                     }
 
                     // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
-                    if ($data_approval_setting) {
+                    if ($data_approval_setting && $data_matrix_approvals_specific_employee->isEmpty()) {
                         if ($data_approval_setting->hcga_employee_id && ($data_matrix_approval->desc == "Dept Head HC GA" || $data_matrix_approval->desc == "HC GA")) {
                             $employee_id = $data_approval_setting->hcga_employee_id;
                         }
@@ -3726,7 +5591,7 @@ class BusinessTripController extends Controller
                         }
                     }
 
-                    if ($employee_id != null) {
+                    if ($employee_id != null && $employee_id != "-") {
                         $model_approval = new ca_sett_approval();
                         $model_approval->ca_id = $dnsRecord->id ?? $ca->id;
                         $model_approval->role_name =
@@ -3768,6 +5633,42 @@ class BusinessTripController extends Controller
                     )
                     ->get();
 
+                $data_matrix_approvals_specific_employee = MatrixApproval::where(
+                        "modul",
+                        "like",
+                        "%dns%"
+                    )
+                    ->where(
+                        "specific_employee_id",
+                        $employee->employee_id
+                    )
+                    ->whereRaw(
+                        '? BETWEEN CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+                        [$total_ca],
+                    )
+                    ->get();
+
+                $data_matrix_approvals_specific_office_location = MatrixApproval::where(
+                        "modul",
+                        "like",
+                        "%dns%"
+                    )
+                    ->where(
+                        "group_company",
+                        "like",
+                        "%" . $employee->group_company . "%",
+                    )
+                    ->where(
+                        "specific_office_location",
+                        "like",
+                        "%" . $employee->office_area . "%",
+                    )
+                    ->whereRaw(
+                        '? BETWEEN CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+                        [$total_ca],
+                    )
+                    ->get();
+
                 // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
                 $data_approval_setting = ApprovalSetting::where("company_names", "like", "%" . $employee->group_company . "%")
                     ->where(function ($query) use ($employee) {
@@ -3780,7 +5681,15 @@ class BusinessTripController extends Controller
                     })
                     ->first();
 
-                foreach ($data_matrix_approvals as $data_matrix_approval) {
+                if ($data_matrix_approvals_specific_employee->isNotEmpty()) {
+                    $used_data_matrix_approvals = $data_matrix_approvals_specific_employee;
+                } else if ($data_matrix_approvals_specific_office_location->isNotEmpty()) {
+                    $used_data_matrix_approvals = $data_matrix_approvals_specific_office_location;
+                } else {
+                    $used_data_matrix_approvals = $data_matrix_approvals;
+                }
+
+                foreach ($used_data_matrix_approvals as $data_matrix_approval) {
                     if ($data_matrix_approval->employee_id == "cek_L1") {
                         $employee_id = $managerL1;
                     } elseif ($data_matrix_approval->employee_id == "cek_L2") {
@@ -3794,7 +5703,7 @@ class BusinessTripController extends Controller
                     }
 
                     // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
-                    if ($data_approval_setting) {
+                    if ($data_approval_setting && $data_matrix_approvals_specific_employee->isEmpty()) {
                         if ($data_approval_setting->hcga_employee_id && ($data_matrix_approval->desc == "Dept Head HC GA" || $data_matrix_approval->desc == "HC GA")) {
                             $employee_id = $data_approval_setting->hcga_employee_id;
                         }
@@ -3804,7 +5713,7 @@ class BusinessTripController extends Controller
                         }
                     }
 
-                    if ($employee_id != null) {
+                    if ($employee_id != null && $employee_id != "-") {
                         $model_approval = new ca_sett_approval();
                         $model_approval->ca_id =
                             $entrRecord->id ?? ($ent->id ?? $ca->id);
@@ -4092,6 +6001,12 @@ class BusinessTripController extends Controller
             $managerL1 = $deptHeadManager->employee_id;
             $managerL2 = $deptHeadManager->manager_l1_id;
 
+            $specialCaseApprovals = $this->specialCaseApproval($employee_data);
+            if ($specialCaseApprovals) {
+                $managerL1 = $specialCaseApprovals["l1"];
+                $managerL2 = $specialCaseApprovals["l2"];
+            }
+
             if ($dnsTab) {
                 $model_ca_bt->approval_extend = $req->input("action_ca_submit");
 
@@ -4158,6 +6073,34 @@ class BusinessTripController extends Controller
                     )
                     ->get();
 
+                $data_matrix_approvals_specific_employee = MatrixApproval::where(
+                        "modul",
+                        "like",
+                        "%businesstripExtend%"
+                    )
+                    ->where(
+                        "specific_employee_id",
+                        $employee->employee_id
+                    )
+                    ->get();
+
+                $data_matrix_approvals_specific_office_location = MatrixApproval::where(
+                        "modul",
+                        "like",
+                        "%businesstripExtend%"
+                    )
+                    ->where(
+                        "group_company",
+                        "like",
+                        "%" . $employee->group_company . "%",
+                    )
+                    ->where(
+                        "specific_office_location",
+                        "like",
+                        "%" . $employee->office_area . "%",
+                    )
+                    ->get();
+
                 // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
                 $data_approval_setting = ApprovalSetting::where("company_names", "like", "%" . $employee_data->group_company . "%")
                     ->where(function ($query) use ($employee_data) {
@@ -4170,7 +6113,15 @@ class BusinessTripController extends Controller
                     })
                     ->first();
 
-                foreach ($data_matrix_approvals as $data_matrix_approval) {
+                if ($data_matrix_approvals_specific_employee->isNotEmpty()) {
+                    $used_data_matrix_approvals = $data_matrix_approvals_specific_employee;
+                } else if ($data_matrix_approvals_specific_office_location->isNotEmpty()) {
+                    $used_data_matrix_approvals = $data_matrix_approvals_specific_office_location;
+                } else {
+                    $used_data_matrix_approvals = $data_matrix_approvals;
+                }
+
+                foreach ($used_data_matrix_approvals as $data_matrix_approval) {
                     if ($data_matrix_approval->employee_id == "cek_L1") {
                         $employee_id = $managerL1;
                     } elseif ($data_matrix_approval->employee_id == "cek_L2") {
@@ -4184,7 +6135,7 @@ class BusinessTripController extends Controller
                     }
 
                     // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
-                    if ($data_approval_setting) {
+                    if ($data_approval_setting && $data_matrix_approvals_specific_employee->isEmpty()) {
                         if ($data_approval_setting->hcga_employee_id && ($data_matrix_approval->desc == "Dept Head HC GA" || $data_matrix_approval->desc == "HC GA")) {
                             $employee_id = $data_approval_setting->hcga_employee_id;
                         }
@@ -4194,7 +6145,7 @@ class BusinessTripController extends Controller
                         }
                     }
 
-                    if ($employee_id != null) {
+                    if ($employee_id != null && $employee_id != "-") {
                         $model_approval = new ca_extend();
                         $model_approval->ca_id = $model_ca_bt->id;
                         $model_approval->role_name =
@@ -4290,6 +6241,34 @@ class BusinessTripController extends Controller
                     )
                     ->get();
 
+                $data_matrix_approvals_specific_employee = MatrixApproval::where(
+                        "modul",
+                        "like",
+                        "%businesstripExtend%"
+                    )
+                    ->where(
+                        "specific_employee_id",
+                        $employee->employee_id
+                    )
+                    ->get();
+
+                $data_matrix_approvals_specific_office_location = MatrixApproval::where(
+                        "modul",
+                        "like",
+                        "%businesstripExtend%"
+                    )
+                    ->where(
+                        "group_company",
+                        "like",
+                        "%" . $employee->group_company . "%",
+                    )
+                    ->where(
+                        "specific_office_location",
+                        "like",
+                        "%" . $employee->office_area . "%",
+                    )
+                    ->get();
+
                 // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
                 $data_approval_setting = ApprovalSetting::where("company_names", "like", "%" . $employee_data->group_company . "%")
                     ->where(function ($query) use ($employee_data) {
@@ -4302,7 +6281,15 @@ class BusinessTripController extends Controller
                     })
                     ->first();
 
-                foreach ($data_matrix_approvals as $data_matrix_approval) {
+                if ($data_matrix_approvals_specific_employee->isNotEmpty()) {
+                    $used_data_matrix_approvals = $data_matrix_approvals_specific_employee;
+                } else if ($data_matrix_approvals_specific_office_location->isNotEmpty()) {
+                    $used_data_matrix_approvals = $data_matrix_approvals_specific_office_location;
+                } else {
+                    $used_data_matrix_approvals = $data_matrix_approvals;
+                }
+
+                foreach ($used_data_matrix_approvals as $data_matrix_approval) {
                     if ($data_matrix_approval->employee_id == "cek_L1") {
                         $employee_id = $managerL1;
                     } elseif ($data_matrix_approval->employee_id == "cek_L2") {
@@ -4316,7 +6303,7 @@ class BusinessTripController extends Controller
                     }
 
                     // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
-                    if ($data_approval_setting) {
+                    if ($data_approval_setting && $data_matrix_approvals_specific_employee->isEmpty()) {
                         if ($data_approval_setting->hcga_employee_id && ($data_matrix_approval->desc == "Dept Head HC GA" || $data_matrix_approval->desc == "HC GA")) {
                             $employee_id = $data_approval_setting->hcga_employee_id;
                         }
@@ -4326,7 +6313,7 @@ class BusinessTripController extends Controller
                         }
                     }
 
-                    if ($employee_id != null) {
+                    if ($employee_id != null && $employee_id != "-") {
                         $model_approval = new ca_extend();
                         $model_approval->ca_id = $model_ca_ent->id;
                         $model_approval->role_name =
@@ -4802,14 +6789,14 @@ class BusinessTripController extends Controller
                                     "id",
                                     $user->id,
                                 )->first();
-                                $allowance = in_array(
-                                    $employee_data->group_company,
-                                    ["Plantations", "KPN Plantations"],
-                                )
+                                $allowance = in_array(strtolower($employee_data->group_company), [
+                                    "plantations",
+                                    "kpn plantations"
+                                ])
                                     ? "Perdiem"
                                     : "Allowance";
 
-                                $approval = ca_approval::with("employee")
+                                $approval = ca_approval::with(["employee", "adminEmployeeById", "adminEmployeeByEmployeeId"])
                                     ->where("ca_id", $dnsCA->id)
                                     ->where("approval_status", "!=", "Rejected")
                                     ->whereNull("deleted_at")
@@ -4869,14 +6856,14 @@ class BusinessTripController extends Controller
                                     "id",
                                     $user->id,
                                 )->first();
-                                $allowance = in_array(
-                                    $employee_data->group_company,
-                                    ["Plantations", "KPN Plantations"],
-                                )
+                                $allowance = in_array(strtolower($employee_data->group_company), [
+                                    "plantations",
+                                    "kpn plantations"
+                                ])
                                     ? "Perdiem"
                                     : "Allowance";
 
-                                $approval = ca_approval::with("employee")
+                                $approval = ca_approval::with(["employee", "adminEmployeeById", "adminEmployeeByEmployeeId"])
                                     ->where("ca_id", $entrCA->id)
                                     ->where("approval_status", "!=", "Rejected")
                                     ->whereNull("deleted_at")
@@ -5098,10 +7085,10 @@ class BusinessTripController extends Controller
                                     "id",
                                     $user->id,
                                 )->first();
-                                $allowance = in_array(
-                                    $employee_data->group_company,
-                                    ["Plantations", "KPN Plantations"],
-                                )
+                                $allowance = in_array(strtolower($employee_data->group_company), [
+                                    "plantations",
+                                    "kpn plantations"
+                                ])
                                     ? "Perdiem"
                                     : "Allowance";
 
@@ -5110,7 +7097,7 @@ class BusinessTripController extends Controller
                                 //     $dnsCA->id,
                                 // )->max("created_at");
 
-                                $approval = ca_sett_approval::with("employee")
+                                $approval = ca_sett_approval::with(["employee", "adminEmployeeById", "adminEmployeeByEmployeeId"])
                                     ->where("ca_id", $dnsCA->id)
                                     ->where("approval_status", "!=", "Rejected")
                                     // ->where("created_at", $latestCreatedAt)
@@ -5166,14 +7153,14 @@ class BusinessTripController extends Controller
                                     "id",
                                     $user->id,
                                 )->first();
-                                $allowance = in_array(
-                                    $employee_data->group_company,
-                                    ["Plantations", "KPN Plantations"],
-                                )
+                                $allowance = in_array(strtolower($employee_data->group_company), [
+                                    "plantations",
+                                    "kpn plantations"
+                                ])
                                     ? "Perdiem"
                                     : "Allowance";
 
-                                $approval = ca_sett_approval::with("employee")
+                                $approval = ca_sett_approval::with(["employee", "adminEmployeeById", "adminEmployeeByEmployeeId"])
                                     ->where("ca_id", $entrCA->id)
                                     ->where("approval_status", "!=", "Rejected")
                                     ->whereNull("deleted_at")
@@ -5414,14 +7401,14 @@ class BusinessTripController extends Controller
                                     "id",
                                     $sppd->user_id,
                                 )->first();
-                                $allowance = in_array(
-                                    $employee_data->group_company,
-                                    ["Plantations", "KPN Plantations"],
-                                )
+                                $allowance = in_array(strtolower($employee_data->group_company), [
+                                    "plantations",
+                                    "kpn plantations"
+                                ])
                                     ? "Perdiem"
                                     : "Allowance";
 
-                                $approval = ca_approval::with("employee")
+                                $approval = ca_approval::with(["employee", "adminEmployeeById", "adminEmployeeByEmployeeId"])
                                     ->where("ca_id", $dnsCA->id)
                                     ->where("approval_status", "!=", "Rejected")
                                     ->whereNull("deleted_at")
@@ -5481,14 +7468,14 @@ class BusinessTripController extends Controller
                                     "id",
                                     $sppd->user_id,
                                 )->first();
-                                $allowance = in_array(
-                                    $employee_data->group_company,
-                                    ["Plantations", "KPN Plantations"],
-                                )
+                                $allowance = in_array(strtolower($employee_data->group_company), [
+                                    "plantations",
+                                    "kpn plantations"
+                                ])
                                     ? "Perdiem"
                                     : "Allowance";
 
-                                $approval = ca_approval::with("employee")
+                                $approval = ca_approval::with(["employee", "adminEmployeeById", "adminEmployeeByEmployeeId"])
                                     ->where("ca_id", $entrCA->id)
                                     ->where("approval_status", "!=", "Rejected")
                                     ->whereNull("deleted_at")
@@ -5709,10 +7696,10 @@ class BusinessTripController extends Controller
                                     "id",
                                     $sppd->user_id,
                                 )->first();
-                                $allowance = in_array(
-                                    $employee_data->group_company,
-                                    ["Plantations", "KPN Plantations"],
-                                )
+                                $allowance = in_array(strtolower($employee_data->group_company), [
+                                    "plantations",
+                                    "kpn plantations"
+                                ])
                                     ? "Perdiem"
                                     : "Allowance";
 
@@ -5725,7 +7712,7 @@ class BusinessTripController extends Controller
                                 //     $latestCreatedAt,
                                 // )->format("Y-m-d H:i");
 
-                                $approval = ca_sett_approval::with("employee")
+                                $approval = ca_sett_approval::with(["employee", "adminEmployeeById", "adminEmployeeByEmployeeId"])
                                     ->where("ca_id", $dnsCA->id)
                                     ->where("approval_status", "!=", "Rejected")
                                     // ->where(
@@ -5791,14 +7778,14 @@ class BusinessTripController extends Controller
                                     "id",
                                     $sppd->user_id,
                                 )->first();
-                                $allowance = in_array(
-                                    $employee_data->group_company,
-                                    ["Plantations", "KPN Plantations"],
-                                )
+                                $allowance = in_array(strtolower($employee_data->group_company), [
+                                    "plantations",
+                                    "kpn plantations"
+                                ])
                                     ? "Perdiem"
                                     : "Allowance";
 
-                                $approval = ca_sett_approval::with("employee")
+                                $approval = ca_sett_approval::with(["employee", "adminEmployeeById", "adminEmployeeByEmployeeId"])
                                     ->where("ca_id", $entrCA->id)
                                     ->where("approval_status", "!=", "Rejected")
                                     ->whereNull("deleted_at")
@@ -5941,13 +7928,118 @@ class BusinessTripController extends Controller
         }
     }
 
+    // Replaced by businessTripformAdd() below: this version listed inactive employees.
+    // public function businessTripformAdd()
+    // {
+    //     $userId = Auth::id();
+    //     $employee_data = Employee::where("id", $userId)->first();
+    //
+    //     $companies = null;
+    //     $locations = null;
+    //
+    //     if (strtolower($employee_data->group_company) == "property") {
+    //         $companies = Company::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("contribution_level")->get();
+    //         $locations = Location::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("area")->get();
+    //     } else {
+    //         $companies = Company::orderBy("contribution_level")->get();
+    //         $locations = Location::orderBy("area")->get();
+    //     }
+    //
+    //     $employees = Employee::orderBy("ktp")->get();
+    //     $no_sppds = CATransaction::where("user_id", $userId)
+    //         ->where("approval_sett", "!=", "Done")
+    //         ->get();
+    //     $bt_sppd = BusinessTrip::where("status", "!=", "Verified")
+    //         ->where("status", "!=", "Rejected")
+    //         ->where("status", "!=", "Draft")
+    //         ->orderBy("no_sppd", "desc")
+    //         ->get();
+    //     $perdiem = ListPerdiem::where("grade", $employee_data->job_level)
+    //         ->where(
+    //             "bisnis_unit",
+    //             "like",
+    //             "%" . $employee_data->group_company . "%",
+    //         )
+    //         ->first();
+    //
+    //     $isApproved = CATransaction::where("user_id", $userId)
+    //         ->where("ca_status", "!=", "Done")
+    //         ->where("approval_status", "!=", "Rejected")
+    //         ->whereNotNull("total_ca")
+    //         ->where("total_ca", ">", 0)
+    //         ->get();
+    //     //->where('approval_sett', '!=', 'Approved')
+    //
+    //     $job_level = Employee::where("id", $userId)
+    //         ->pluck("job_level")
+    //         ->first();
+    //     $job_level_number = (int) preg_replace("/[^0-9]/", "", $job_level);
+    //
+    //     $isDisabled = $isApproved->count() >= 2;
+    //
+    //     // dd($employee_data, $companies, $perdiem);
+    //
+    //     if (
+    //         $employee_data->group_company == "Plantations" ||
+    //         $employee_data->group_company == "KPN Plantations"
+    //     ) {
+    //         $allowance = "Perdiem";
+    //     } else {
+    //         $allowance = "Allowance";
+    //     }
+    //     $group_company = Employee::where("id", $employee_data->id)
+    //         ->pluck("group_company")
+    //         ->first();
+    //     // dd($group_company, $job_level_number);
+    //     // dd($group_company);
+    //     if ($job_level) {
+    //         // Extract numeric part of the job level
+    //         $numericPart = intval(preg_replace("/[^0-9]/", "", $job_level));
+    //         $isAllowed = $numericPart >= 8;
+    //     }
+    //
+    //     $holiday = master_holiday::pluck("tanggal_libur")->toArray();
+    //
+    //     $parentLink = "Business Travel";
+    //     $link = "Business Travel Request";
+    //     return view("hcis.reimbursements.businessTrip.formBusinessTrip", [
+    //         "employee_data" => $employee_data,
+    //         "employees" => $employees,
+    //         "companies" => $companies,
+    //         "locations" => $locations,
+    //         "no_sppds" => $no_sppds,
+    //         "bt_sppd" => $bt_sppd,
+    //         "perdiem" => $perdiem,
+    //         "parentLink" => $parentLink,
+    //         "link" => $link,
+    //         "isAllowed" => $isAllowed,
+    //         "allowance" => $allowance,
+    //         "job_level_number" => $job_level_number,
+    //         "group_company" => $employee_data->group_company,
+    //         "isDisabled" => $isDisabled,
+    //         "holiday" => $holiday,
+    //     ]);
+    // }
+
     public function businessTripformAdd()
     {
         $userId = Auth::id();
         $employee_data = Employee::where("id", $userId)->first();
-        $locations = Location::orderBy("area")->get();
-        $companies = Company::orderBy("contribution_level")->get();
-        $employees = Employee::orderBy("ktp")->get();
+
+        $companies = null;
+        $locations = null;
+
+        if (in_array(strtolower($employee_data->group_company), [
+            "property"
+        ])) {
+            $companies = Company::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("contribution_level")->get();
+            $locations = Location::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("area")->get();
+        } else {
+            $companies = Company::orderBy("contribution_level")->get();
+            $locations = Location::orderBy("area")->get();
+        }
+
+        $employees = Employee::active()->orderBy("ktp")->get();
         $no_sppds = CATransaction::where("user_id", $userId)
             ->where("approval_sett", "!=", "Done")
             ->get();
@@ -5981,10 +8073,10 @@ class BusinessTripController extends Controller
 
         // dd($employee_data, $companies, $perdiem);
 
-        if (
-            $employee_data->group_company == "Plantations" ||
-            $employee_data->group_company == "KPN Plantations"
-        ) {
+        if (in_array(strtolower($employee_data->group_company), [
+            "plantations",
+            "kpn plantations"
+        ])) {
             $allowance = "Perdiem";
         } else {
             $allowance = "Allowance";
@@ -6001,6 +8093,15 @@ class BusinessTripController extends Controller
         }
 
         $holiday = master_holiday::pluck("tanggal_libur")->toArray();
+        $transportHubs = TransportHub::where("is_active", true);
+
+        if (in_array(strtolower($employee_data->group_company), [
+            "downstream"
+        ])) {
+            $transportHubs = $transportHubs->where("group_company", "Downstream");
+        }
+
+        $transportHubs = $transportHubs->pluck("name");
 
         $parentLink = "Business Travel";
         $link = "Business Travel Request";
@@ -6020,8 +8121,1148 @@ class BusinessTripController extends Controller
             "group_company" => $employee_data->group_company,
             "isDisabled" => $isDisabled,
             "holiday" => $holiday,
+            "transport_hubs" =>$transportHubs
         ]);
     }
+
+    // Replaced by businessTripCreate() below: this version read ticket passenger details
+    // from an inactive record when a rehired employee had several rows with the same KTP.
+    // public function businessTripCreate(Request $request)
+    // {
+    //     $bt = new BusinessTrip();
+    //
+    //     $bt->id = (string) Str::uuid();
+    //
+    //     // Check if "Others" is selected in the "tujuan" dropdown
+    //     if (
+    //         $request->tujuan === "Others" &&
+    //         !empty($request->others_location)
+    //     ) {
+    //         $tujuan = $request->others_location; // Use the value from the text box
+    //     } else {
+    //         $tujuan = $request->tujuan; // Use the selected dropdown value
+    //     }
+    //
+    //     if ($request->has("action_draft")) {
+    //         $statusValue = "Draft"; // When "Save as Draft" is clicked
+    //     } elseif ($request->has("action_submit")) {
+    //         $statusValue = "Pending L1"; // When "Submit" is clicked
+    //     }
+    //
+    //     $noSppd = $this->generateNoSppd();
+    //     // $noSppdCa = $this->generateNoCa();
+    //     $noSppdTkt = $this->generateNoSppdTkt();
+    //     $noSppdHtl = $this->generateNoSppdHtl();
+    //     $noSppdMess = $this->generateNoSppdMess();
+    //     $userId = Auth::id();
+    //     $employee = Employee::where("id", $userId)->first();
+    //
+    //     //Kn
+    //     $deptHeadManager = $this->findDepartmentHead($employee);
+    //
+    //     $managerL1 = $deptHeadManager->employee_id;
+    //     $managerL2 = $deptHeadManager->manager_l1_id;
+    //
+    //     $specialCaseApprovals = $this->specialCaseApproval($employee);
+    //     if ($specialCaseApprovals) {
+    //         $managerL1 = $specialCaseApprovals["l1"];
+    //         $managerL2 = $specialCaseApprovals["l2"];
+    //     }
+    //
+    //     $isJobLevel = MatrixApproval::where("modul", "businesstrip")
+    //         ->where(
+    //             "group_company",
+    //             "like",
+    //             "%" . $employee->group_company . "%",
+    //         )
+    //         ->where("job_level", "like", "%" . $employee->job_level . "%")
+    //         ->get();
+    //
+    //     if ($request->jns_dinas == "dalam kota") {
+    //         $tktDalam = $request->tiket_dalam_kota;
+    //         $htlDalam = $request->hotel_dalam_kota;
+    //         $vtDalam = $request->taksi_dalam_kota;
+    //         $messDalam = $request->mess_dalam_kota;
+    //     } else {
+    //         $tktDalam = $request->tiket;
+    //         $htlDalam = $request->hotel;
+    //         $vtDalam = $request->taksi;
+    //         $messDalam = $request->mess;
+    //     }
+    //     $businessTrip = BusinessTrip::create([
+    //         "id" => $bt->id,
+    //         "user_id" => $userId,
+    //         "jns_dinas" => $request->jns_dinas,
+    //         "nama" => $request->nama,
+    //         "divisi" => $request->divisi,
+    //         "unit_1" => $request->unit_1,
+    //         "atasan_1" => $request->atasan_1,
+    //         "email_1" => $request->email_1,
+    //         "unit_2" => $request->unit_2,
+    //         "atasan_2" => $request->atasan_2,
+    //         "email_2" => $request->email_2,
+    //         "no_sppd" => $noSppd,
+    //         "mulai" => $request->mulai,
+    //         "kembali" => $request->kembali,
+    //         "tujuan" => $tujuan,
+    //         "keperluan" => $request->keperluan,
+    //         "bb_perusahaan" => $request->bb_perusahaan,
+    //         "norek_krywn" => $request->norek_krywn,
+    //         "nama_pemilik_rek" => $request->nama_pemilik_rek,
+    //         "nama_bank" => $request->nama_bank,
+    //         // 'ca' => $request->ca === 'Tidak' ? $request->ent : $request->ca,
+    //         "ca" =>
+    //             $request->jns_dinas === "dalam kota"
+    //                 ? $request->ca_dalam
+    //                 : ($request->ca === "Tidak"
+    //                     ? $request->ent
+    //                     : $request->ca),
+    //         "tiket" => $tktDalam,
+    //         "hotel" => $htlDalam,
+    //         "mess" => $messDalam,
+    //         "taksi" => $vtDalam,
+    //         "status" => $statusValue,
+    //         "is_overseas" => $request->is_overseas,
+    //         // dd($statusValue),
+    //         "manager_l1_id" => $managerL1,
+    //         "manager_l2_id" => $isJobLevel->count() == 1 ? "-" : $managerL2,
+    //         "approval_status" => $request->status,
+    //     ]);
+    //     if ($vtDalam === "Ya") {
+    //         $taksi = new Taksi();
+    //         $taksi->id = (string) Str::uuid();
+    //         if ($request->jns_dinas === "dalam kota") {
+    //             $noVt = $request->input("no_vt_dalam_kota");
+    //             $vtDetail = $request->input("vt_detail_dalam_kota");
+    //         } elseif ($request->jns_dinas === "luar kota") {
+    //             $noVt = $request->input("no_vt");
+    //             $vtDetail = $request->input("vt_detail");
+    //         }
+    //         // dd($noVt, $vtDetail);
+    //         $taksi->no_vt = $noVt;
+    //         $taksi->vt_detail = $vtDetail;
+    //         $taksi->no_sppd = $noSppd;
+    //         $taksi->user_id = $userId;
+    //         $taksi->unit = $request->divisi;
+    //         // $taksi->nominal_vt = (int) str_replace('.', '', $request->nominal_vt);
+    //         $taksi->approval_status = $statusValue;
+    //
+    //         $taksi->save();
+    //     }
+    //
+    //     if ($htlDalam === "Ya") {
+    //         if ($request->jns_dinas === "dalam kota") {
+    //             $hotelData = [
+    //                 "nama_htl" => $request->nama_htl_dalam_kota,
+    //                 "lokasi_htl" => $request->lokasi_htl_dalam_kota,
+    //                 "jmlkmr_htl" => $request->jmlkmr_htl_dalam_kota,
+    //                 "bed_htl" => $request->bed_htl_dalam_kota,
+    //                 "tgl_masuk_htl" => $request->tgl_masuk_htl_dalam_kota,
+    //                 "tgl_keluar_htl" => $request->tgl_keluar_htl_dalam_kota,
+    //                 "total_hari" => $request->total_hari_dalam_kota,
+    //                 "no_sppd_htl" => $request->no_sppd_dalam_kota,
+    //                 "description" => $request->description_dalam_kota,
+    //                 "approval_status" => $statusValue,
+    //             ];
+    //         } else {
+    //             $hotelData = [
+    //                 "nama_htl" => $request->nama_htl,
+    //                 "lokasi_htl" => $request->lokasi_htl,
+    //                 "jmlkmr_htl" => $request->jmlkmr_htl,
+    //                 "bed_htl" => $request->bed_htl,
+    //                 "tgl_masuk_htl" => $request->tgl_masuk_htl,
+    //                 "tgl_keluar_htl" => $request->tgl_keluar_htl,
+    //                 "total_hari" => $request->total_hari,
+    //                 "no_sppd_htl" => $request->no_sppd,
+    //                 "description" => $request->description,
+    //                 "approval_status" => $statusValue,
+    //             ];
+    //         }
+    //
+    //         foreach ($hotelData["nama_htl"] as $key => $value) {
+    //             if (!empty($value)) {
+    //                 $hotel = new Hotel();
+    //                 $hotel->id = (string) Str::uuid();
+    //                 $hotel->no_htl = $noSppdHtl;
+    //                 $hotel->no_sppd = $noSppd;
+    //                 $hotel->user_id = $userId;
+    //                 $hotel->unit = $request->divisi;
+    //                 $hotel->nama_htl = $value;
+    //                 $hotel->lokasi_htl = $hotelData["lokasi_htl"][$key];
+    //                 $hotel->jmlkmr_htl = $hotelData["jmlkmr_htl"][$key];
+    //                 $hotel->bed_htl = $hotelData["bed_htl"][$key];
+    //                 $hotel->tgl_masuk_htl = $hotelData["tgl_masuk_htl"][$key];
+    //                 $hotel->tgl_keluar_htl = $hotelData["tgl_keluar_htl"][$key];
+    //                 $hotel->total_hari = $hotelData["total_hari"][$key];
+    //                 $hotel->no_sppd_htl = $hotelData["no_sppd_htl"][$key];
+    //                 $hotel->description = $hotelData["description"][$key];
+    //                 $hotel->approval_status = $statusValue;
+    //                 $hotel->contribution_level_code = $request->bb_perusahaan;
+    //                 $hotel->manager_l1_id = $managerL1;
+    //                 $hotel->manager_l2_id =
+    //                     $isJobLevel->count() == 1 ? "-" : $managerL2;
+    //
+    //                 $hotel->save();
+    //             }
+    //         }
+    //     }
+    //     if ($messDalam === "Ya") {
+    //         if ($request->jns_dinas === "dalam kota") {
+    //             $messData = [
+    //                 "lokasi_mess" => $request->lokasi_mess_dalam_kota,
+    //                 "jmlkmr_mess" => $request->jmlkmr_mess_dalam_kota,
+    //                 "tgl_masuk_mess" => $request->tgl_masuk_mess_dalam_kota,
+    //                 "tgl_keluar_mess" => $request->tgl_keluar_mess_dalam_kota,
+    //                 "total_hari_mess" => $request->total_hari_mess_dalam_kota,
+    //                 "approval_status" => $statusValue,
+    //             ];
+    //         } else {
+    //             $messData = [
+    //                 "lokasi_mess" => $request->lokasi_mess,
+    //                 "jmlkmr_mess" => $request->jmlkmr_mess,
+    //                 "tgl_masuk_mess" => $request->tgl_masuk_mess,
+    //                 "tgl_keluar_mess" => $request->tgl_keluar_mess,
+    //                 "total_hari_mess" => $request->total_hari_mess,
+    //                 "approval_status" => $statusValue,
+    //             ];
+    //         }
+    //
+    //         foreach ($messData["lokasi_mess"] as $key => $value) {
+    //             if (!empty($value)) {
+    //                 $mess = new Mess();
+    //                 $mess->id = (string) Str::uuid();
+    //                 $mess->no_mess = $noSppdMess;
+    //                 $mess->no_sppd = $noSppd;
+    //                 $mess->user_id = $userId;
+    //                 $mess->unit = $request->divisi;
+    //                 $mess->lokasi_mess = $value;
+    //                 $mess->jmlkmr_mess = $messData["jmlkmr_mess"][$key];
+    //                 $mess->tgl_masuk_mess = $messData["tgl_masuk_mess"][$key];
+    //                 $mess->tgl_keluar_mess = $messData["tgl_keluar_mess"][$key];
+    //                 $mess->total_hari_mess = $messData["total_hari_mess"][$key];
+    //                 $mess->approval_status = $statusValue;
+    //                 $mess->contribution_level_code = $request->bb_perusahaan;
+    //                 $mess->manager_l1_id = $managerL1;
+    //                 $mess->manager_l2_id =
+    //                     $isJobLevel->count() == 1 ? "-" : $managerL2;
+    //
+    //                 $mess->save();
+    //             }
+    //         }
+    //     }
+    //
+    //     // dd($messData);
+    //
+    //     if ($tktDalam === "Ya") {
+    //         if ($request->jns_dinas === "dalam kota") {
+    //             $ticketData = [
+    //                 "noktp_tkt" => $request->noktp_tkt_dalam_kota,
+    //                 "dari_tkt" => $request->dari_tkt_dalam_kota,
+    //                 "ke_tkt" => $request->ke_tkt_dalam_kota,
+    //                 "tgl_brkt_tkt" => $request->tgl_brkt_tkt_dalam_kota,
+    //                 "tgl_plg_tkt" => $request->tgl_plg_tkt_dalam_kota,
+    //                 "jam_brkt_tkt" => $request->jam_brkt_tkt_dalam_kota,
+    //                 "jam_plg_tkt" => $request->jam_plg_tkt_dalam_kota,
+    //                 "jenis_tkt" => $request->jenis_tkt_dalam_kota,
+    //                 "type_tkt" => $request->type_tkt_dalam_kota,
+    //                 "ket_tkt" => $request->ket_tkt_dalam_kota,
+    //                 "approval_status" => $statusValue,
+    //             ];
+    //         } else {
+    //             $ticketData = [
+    //                 "noktp_tkt" => $request->noktp_tkt,
+    //                 "dari_tkt" => $request->dari_tkt,
+    //                 "ke_tkt" => $request->ke_tkt,
+    //                 "tgl_brkt_tkt" => $request->tgl_brkt_tkt,
+    //                 "tgl_plg_tkt" => $request->tgl_plg_tkt,
+    //                 "jam_brkt_tkt" => $request->jam_brkt_tkt,
+    //                 "jam_plg_tkt" => $request->jam_plg_tkt,
+    //                 "jenis_tkt" => $request->jenis_tkt,
+    //                 "type_tkt" => $request->type_tkt,
+    //                 "ket_tkt" => $request->ket_tkt,
+    //                 "approval_status" => $statusValue,
+    //                 "jns_dinas_tkt" => "Dinas",
+    //             ];
+    //         }
+    //
+    //         foreach ($ticketData["dari_tkt"] as $key => $value) {
+    //             if (!empty($value)) {
+    //                 $ktp = Employee::where(
+    //                     "ktp",
+    //                     $ticketData["noktp_tkt"][$key],
+    //                 )->first();
+    //                 // $employee_data = Employee::where('ktp', $value)->first();
+    //
+    //                 $tiket = new Tiket();
+    //                 $tiket->id = (string) Str::uuid();
+    //                 $tiket->no_tkt = $noSppdTkt;
+    //                 $tiket->no_sppd = $noSppd;
+    //                 $tiket->user_id = $userId;
+    //                 $tiket->unit = $request->divisi;
+    //                 $tiket->jk_tkt = $ktp ? $ktp->gender : null;
+    //                 $tiket->np_tkt = $ktp ? $ktp->fullname : null;
+    //                 $tiket->noktp_tkt = $ticketData["noktp_tkt"][$key] ?? null;
+    //                 $tiket->tlp_tkt = $ktp
+    //                     ? $ktp->personal_mobile_number
+    //                     : null;
+    //
+    //                 // Handle each field using the index from $key
+    //                 $tiket->dari_tkt = $ticketData["dari_tkt"][$key] ?? null;
+    //                 $tiket->ke_tkt = $ticketData["ke_tkt"][$key] ?? null;
+    //                 $tiket->tgl_brkt_tkt =
+    //                     $ticketData["tgl_brkt_tkt"][$key] ?? null;
+    //                 $tiket->tgl_plg_tkt =
+    //                     $ticketData["tgl_plg_tkt"][$key] ?? null;
+    //                 $tiket->jam_brkt_tkt =
+    //                     $ticketData["jam_brkt_tkt"][$key] ?? null;
+    //                 $tiket->jam_plg_tkt =
+    //                     $ticketData["jam_plg_tkt"][$key] ?? null;
+    //                 $tiket->jenis_tkt = $ticketData["jenis_tkt"][$key] ?? null;
+    //                 $tiket->type_tkt = $ticketData["type_tkt"][$key] ?? null;
+    //                 $tiket->ket_tkt = $ticketData["ket_tkt"][$key] ?? null;
+    //                 $tiket->approval_status = $statusValue;
+    //                 $tiket->contribution_level_code = $request->bb_perusahaan;
+    //                 $tiket->manager_l1_id = $managerL1;
+    //                 $tiket->manager_l2_id =
+    //                     $isJobLevel->count() == 1 ? "-" : $managerL2;
+    //                 $tiket->jns_dinas_tkt = "Dinas";
+    //
+    //                 $tiket->save();
+    //             }
+    //         }
+    //     }
+    //
+    //     // dd($request->all());
+    //     if ($request->ca === "Ya" || $request->ca_dalam === "Ya") {
+    //         $ca = new CATransaction();
+    //         $businessTripStatus = $request->input("status");
+    //
+    //         if ($statusValue === "Draft") {
+    //             // Set CA status to Draft
+    //             $caStatus = $ca->approval_status = "Draft";
+    //         } elseif ($statusValue === "Pending L1") {
+    //             // Set CA status to Pending
+    //             $caStatus = $ca->approval_status = "Pending";
+    //         }
+    //         $ca_id = (string) Str::uuid();
+    //         // Assign values to $ca model
+    //         $ca->id = $ca_id;
+    //         $ca->type_ca = "dns";
+    //         $ca->no_ca = $this->generateNoCa();
+    //         $ca->no_sppd = $noSppd;
+    //         $ca->user_id = $userId;
+    //         $ca->unit = $request->divisi;
+    //         $ca->contribution_level_code = $request->bb_perusahaan;
+    //         $ca->destination = $request->tujuan;
+    //         $ca->others_location = $request->others_location;
+    //         $ca->ca_needs = $request->keperluan;
+    //         $ca->start_date = $request->mulai;
+    //         $ca->end_date = $request->kembali;
+    //         // $ca->date_required = $request->date_required;
+    //         if ($request->jns_dinas === "dalam kota") {
+    //             $ca->date_required = \Carbon\Carbon::parse($ca->start_date)
+    //                 ->subDay()
+    //                 ->format("Y-m-d");
+    //         } else {
+    //             $ca->date_required = $request->date_required;
+    //         }
+    //         // $ca->declare_estimate = Carbon::parse($request->kembali)->addDays(3);
+    //         $ca->declare_estimate = $request->ca_decla;
+    //         // dd($request->ca_decla);
+    //         $ca->total_days = Carbon::parse($request->mulai)->diffInDays(
+    //             Carbon::parse($request->kembali),
+    //         );
+    //         $ca->total_ca = (int) str_replace(".", "", $request->totalca);
+    //         $ca->total_real = "0";
+    //         $ca->total_cost = (int) str_replace(".", "", $request->totalca);
+    //         $ca->approval_status = $caStatus;
+    //         $ca->approval_sett = $request->approval_sett
+    //             ? $request->approval_sett
+    //             : "";
+    //         $ca->approval_extend = $request->approval_extend
+    //             ? $request->approval_extend
+    //             : "";
+    //         $ca->created_by = $userId;
+    //
+    //         // Initialize arrays
+    //         $detail_meals = [];
+    //         $detail_perdiem = [];
+    //         $detail_transport = [];
+    //         $detail_penginapan = [];
+    //         $detail_lainnya = [];
+    //
+    //         if ($request->has("start_bt_meals")) {
+    //             foreach ($request->start_bt_meals as $key => $startDate) {
+    //                 $endDate = $request->end_bt_meals[$key] ?? "";
+    //                 $totalDays = $request->total_days_bt_meals[$key] ?? "";
+    //                 $companyCode = $request->company_bt_meals[$key] ?? "";
+    //                 $nominal = str_replace(
+    //                     ".",
+    //                     "",
+    //                     $request->nominal_bt_meals[$key] ?? "0",
+    //                 );
+    //                 $keterangan = $request->keterangan_bt_meals[$key] ?? "";
+    //
+    //                 if (
+    //                     !empty($startDate) &&
+    //                     !empty($endDate) &&
+    //                     !empty($totalDays) &&
+    //                     !empty($companyCode) &&
+    //                     !empty($nominal)
+    //                 ) {
+    //                     $detail_meals[] = [
+    //                         "start_date" => $startDate,
+    //                         "end_date" => $endDate,
+    //                         "total_days" => $totalDays,
+    //                         "company_code" => $companyCode,
+    //                         "nominal" => $nominal,
+    //                         "keterangan" => $keterangan,
+    //                     ];
+    //                 }
+    //             }
+    //         }
+    //         // Populate detail_perdiem
+    //         if ($request->has("start_bt_perdiem")) {
+    //             foreach ($request->start_bt_perdiem as $key => $startDate) {
+    //                 $endDate = $request->end_bt_perdiem[$key] ?? "";
+    //                 $totalDays = $request->total_days_bt_perdiem[$key] ?? "";
+    //                 $location = $request->location_bt_perdiem[$key] ?? "";
+    //                 $other_location =
+    //                     $request->other_location_bt_perdiem[$key] ?? "";
+    //                 $companyCode = $request->company_bt_perdiem[$key] ?? "";
+    //                 $nominal = str_replace(
+    //                     ".",
+    //                     "",
+    //                     $request->nominal_bt_perdiem[$key] ?? "0",
+    //                 );
+    //
+    //                 if (
+    //                     !empty($startDate) &&
+    //                     !empty($endDate) &&
+    //                     !empty($companyCode) &&
+    //                     !empty($nominal)
+    //                 ) {
+    //                     $detail_perdiem[] = [
+    //                         "start_date" => $startDate,
+    //                         "end_date" => $endDate,
+    //                         "total_days" => $totalDays,
+    //                         "location" => $location,
+    //                         "other_location" => $other_location,
+    //                         "company_code" => $companyCode,
+    //                         "nominal" => $nominal,
+    //                     ];
+    //                 }
+    //             }
+    //         }
+    //
+    //         // Populate detail_transport
+    //         if ($request->has("tanggal_bt_transport")) {
+    //             foreach ($request->tanggal_bt_transport as $key => $tanggal) {
+    //                 $keterangan = $request->keterangan_bt_transport[$key] ?? "";
+    //                 $companyCode = $request->company_bt_transport[$key] ?? "";
+    //                 $nominal = str_replace(
+    //                     ".",
+    //                     "",
+    //                     $request->nominal_bt_transport[$key] ?? "0",
+    //                 );
+    //
+    //                 if (
+    //                     !empty($tanggal) &&
+    //                     !empty($companyCode) &&
+    //                     !empty($nominal)
+    //                 ) {
+    //                     $detail_transport[] = [
+    //                         "tanggal" => $tanggal,
+    //                         "keterangan" => $keterangan,
+    //                         "company_code" => $companyCode,
+    //                         "nominal" => $nominal,
+    //                     ];
+    //                 }
+    //             }
+    //         }
+    //
+    //         // Populate detail_penginapan
+    //         if ($request->has("start_bt_penginapan")) {
+    //             foreach ($request->start_bt_penginapan as $key => $startDate) {
+    //                 $endDate = $request->end_bt_penginapan[$key] ?? "";
+    //                 $totalDays = $request->total_days_bt_penginapan[$key] ?? "";
+    //                 $hotelName = $request->hotel_name_bt_penginapan[$key] ?? "";
+    //                 $companyCode = $request->company_bt_penginapan[$key] ?? "";
+    //                 $nominal = str_replace(
+    //                     ".",
+    //                     "",
+    //                     $request->nominal_bt_penginapan[$key] ?? "0",
+    //                 );
+    //
+    //                 if (
+    //                     !empty($startDate) &&
+    //                     !empty($endDate) &&
+    //                     !empty($totalDays) &&
+    //                     !empty($hotelName) &&
+    //                     !empty($companyCode) &&
+    //                     !empty($nominal)
+    //                 ) {
+    //                     $detail_penginapan[] = [
+    //                         "start_date" => $startDate,
+    //                         "end_date" => $endDate,
+    //                         "total_days" => $totalDays,
+    //                         "hotel_name" => $hotelName,
+    //                         "company_code" => $companyCode,
+    //                         "nominal" => $nominal,
+    //                     ];
+    //                 }
+    //             }
+    //         }
+    //
+    //         // Populate detail_lainnya
+    //         if ($request->has("tanggal_bt_lainnya")) {
+    //             foreach ($request->tanggal_bt_lainnya as $key => $tanggal) {
+    //                 $keterangan = $request->keterangan_bt_lainnya[$key] ?? "";
+    //                 $type = $request->type_bt_lainnya[$key] ?? "";
+    //                 $nominal = str_replace(
+    //                     ".",
+    //                     "",
+    //                     $request->nominal_bt_lainnya[$key] ?? "0",
+    //                 );
+    //
+    //                 if (!empty($tanggal) && !empty($nominal)) {
+    //                     $detail_lainnya[] = [
+    //                         "tanggal" => $tanggal,
+    //                         "keterangan" => $keterangan,
+    //                         "type" => $type,
+    //                         "nominal" => $nominal,
+    //                     ];
+    //                 }
+    //             }
+    //         }
+    //
+    //         // Save the details
+    //         $detail_ca = [
+    //             "detail_perdiem" => $detail_perdiem,
+    //             "detail_meals" => $detail_meals,
+    //             "detail_transport" => $detail_transport,
+    //             "detail_penginapan" => $detail_penginapan,
+    //             "detail_lainnya" => $detail_lainnya,
+    //         ];
+    //
+    //         $detail_ca_ntf = $detail_ca;
+    //         $ca->detail_ca = json_encode($detail_ca);
+    //         $ca->declare_ca = json_encode($detail_ca);
+    //         $ca->save();
+    //
+    //         if ($statusValue !== "Draft") {
+    //             $model = $ca;
+    //
+    //             $model->status_id = $managerL1;
+    //
+    //             $cek_director_id = Employee::select([
+    //                 "dsg.department_level2",
+    //                 "dsg2.director_flag",
+    //                 DB::raw(
+    //                     "SUBSTRING_INDEX(SUBSTRING_INDEX(dsg.department_level2, '(', -1), ')', 1) AS department_director",
+    //                 ),
+    //                 "dsg2.designation_name",
+    //                 "dsg2.job_code",
+    //                 "emp.fullname",
+    //                 "emp.employee_id",
+    //             ])
+    //                 ->leftJoin(
+    //                     "designations as dsg",
+    //                     "dsg.job_code",
+    //                     "=",
+    //                     "employees.designation_code",
+    //                 )
+    //                 ->leftJoin(
+    //                     "designations as dsg2",
+    //                     "dsg2.department_code",
+    //                     "=",
+    //                     DB::raw(
+    //                         "SUBSTRING_INDEX(SUBSTRING_INDEX(dsg.department_level2, '(', -1), ')', 1)",
+    //                     ),
+    //                 )
+    //                 ->leftJoin(
+    //                     "employees as emp",
+    //                     "emp.designation_code",
+    //                     "=",
+    //                     "dsg2.job_code",
+    //                 )
+    //                 ->where(
+    //                     "employees.designation_code",
+    //                     "=",
+    //                     $employee->designation_code,
+    //                 )
+    //                 ->where("dsg2.director_flag", "=", "T")
+    //                 ->get();
+    //
+    //             $director_id = "";
+    //
+    //             if ($cek_director_id->isNotEmpty()) {
+    //                 $director_id = $cek_director_id->first()->employee_id;
+    //             }
+    //             //cek matrix approval
+    //
+    //             $total_ca = str_replace(".", "", $request->totalca);
+    //             // dd($total_ca);
+    //             // dd($employee->group_company);
+    //             // dd($request->bb_perusahaan);
+    //             $data_matrix_approvals = MatrixApproval::where("modul", "dns")
+    //                 ->where(
+    //                     "group_company",
+    //                     "like",
+    //                     "%" . $employee->group_company . "%",
+    //                 )
+    //                 ->where(
+    //                     "contribution_level_code",
+    //                     "like",
+    //                     "%" . $request->bb_perusahaan . "%",
+    //                 )
+    //                 ->where(
+    //                     "job_level",
+    //                     "like",
+    //                     "%" . $employee->job_level . "%",
+    //                 )
+    //                 ->whereRaw(
+    //                     '
+    //                         ? BETWEEN
+    //                         CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND
+    //                         CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+    //                     [$total_ca],
+    //                 )
+    //                 ->get();
+    //
+    //             // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
+    //             $data_approval_setting = ApprovalSetting::where("company_names", "like", "%" . $employee->group_company . "%")
+    //                 ->where(function ($query) use ($employee) {
+    //                     $query->where("contribution_level_codes", "like", "%" . $employee->contribution_level_code . "%")
+    //                         ->orWhere("contribution_level_codes", null);
+    //                 })
+    //                 ->where(function ($query) use ($employee) {
+    //                     $query->where("work_areas", "like", "%" . $employee->work_area_code . "%")
+    //                         ->orWhere("work_areas", null);
+    //                 })
+    //                 ->first();
+    //
+    //             foreach ($data_matrix_approvals as $data_matrix_approval) {
+    //                 if ($data_matrix_approval->employee_id == "cek_L1") {
+    //                     $employee_id = $managerL1;
+    //                 } elseif ($data_matrix_approval->employee_id == "cek_L2") {
+    //                     $employee_id = $managerL2;
+    //                 } elseif (
+    //                     $data_matrix_approval->employee_id == "cek_director"
+    //                 ) {
+    //                     $employee_id = $director_id;
+    //                 } else {
+    //                     $employee_id = $data_matrix_approval->employee_id;
+    //                 }
+    //
+    //                 // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
+    //                 if ($data_approval_setting) {
+    //                     if ($data_approval_setting->hcga_employee_id && ($data_matrix_approval->desc == "Dept Head HC GA" || $data_matrix_approval->desc == "HC GA")) {
+    //                         $employee_id = $data_approval_setting->hcga_employee_id;
+    //                     }
+    //
+    //                     if ($data_approval_setting->ktu_employee_id && $data_matrix_approval->desc == "Dept Head AR & AP") {
+    //                         $employee_id = $data_approval_setting->ktu_employee_id;
+    //                     }
+    //                 }
+    //
+    //                 if ($employee_id != null && $employee_id != "-") {
+    //                     $model_approval = new ca_approval();
+    //                     $model_approval->ca_id = $ca_id;
+    //                     $model_approval->role_name =
+    //                         $data_matrix_approval->desc;
+    //                     $model_approval->employee_id = $employee_id;
+    //                     $model_approval->layer = $data_matrix_approval->layer;
+    //                     $model_approval->approval_status = "Pending";
+    //
+    //                     // Simpan data ke database
+    //                     $model_approval->save();
+    //                 }
+    //
+    //                 // WE DON'T NEED THIS
+    //                 // $model_approval->save();
+    //             }
+    //             $ca->save();
+    //         }
+    //     }
+    //
+    //     if ($request->ent === "Ya") {
+    //         $ent = new CATransaction();
+    //         $businessTripStatus = $request->input("status");
+    //
+    //         if ($statusValue === "Draft") {
+    //             // Set CA status to Draft
+    //             $entStatus = $ent->approval_status = "Draft";
+    //         } elseif ($statusValue === "Pending L1") {
+    //             // Set CA status to Pending
+    //             $entStatus = $ent->approval_status = "Pending";
+    //         }
+    //         $ent_id = (string) Str::uuid();
+    //         // Assign values to $ent model
+    //         $ent->id = $ent_id;
+    //         $ent->type_ca = "entr";
+    //         $ent->no_ca = $this->generateNoCa();
+    //         $ent->no_sppd = $noSppd;
+    //         $ent->user_id = $userId;
+    //         $ent->unit = $request->divisi;
+    //         $ent->contribution_level_code = $request->bb_perusahaan;
+    //         $ent->destination = $request->tujuan;
+    //         $ent->others_location = $request->others_location;
+    //         $ent->ca_needs = $request->keperluan;
+    //         $ent->start_date = $request->mulai;
+    //         $ent->end_date = $request->kembali;
+    //         $ent->date_required = $request->date_required;
+    //         // $ent->declare_estimate = Carbon::parse($request->kembali)->addDays(3);
+    //         $ent->declare_estimate = $request->ca_decla;
+    //         // dd($request->ca_decla);
+    //         $ent->total_days = Carbon::parse($request->mulai)->diffInDays(
+    //             Carbon::parse($request->kembali),
+    //         );
+    //         $ent->total_ca = (int) str_replace(
+    //             ".",
+    //             "",
+    //             $request->total_ent_detail,
+    //         );
+    //         $ent->total_real = "0";
+    //         $ent->total_cost = (int) str_replace(
+    //             ".",
+    //             "",
+    //             $request->total_ent_detail,
+    //         );
+    //         $ent->approval_status = $entStatus;
+    //         $ent->approval_sett = $request->approval_sett
+    //             ? $request->approval_sett
+    //             : "";
+    //         $ent->approval_extend = $request->approval_extend
+    //             ? $request->approval_extend
+    //             : "";
+    //         $ent->created_by = $userId;
+    //
+    //         // Initialize arrays
+    //         $detail_e = [];
+    //         $relation_e = [];
+    //
+    //         if ($request->has("enter_type_e_detail")) {
+    //             foreach ($request->enter_type_e_detail as $key => $type) {
+    //                 $fee_detail = $request->enter_fee_e_detail[$key];
+    //                 $nominal = str_replace(
+    //                     ".",
+    //                     "",
+    //                     $request->nominal_e_detail[$key],
+    //                 ); // Menghapus titik dari nominal sebelum menyimpannya
+    //
+    //                 if (!empty($type) && !empty($nominal)) {
+    //                     $detail_e[] = [
+    //                         "type" => $type,
+    //                         "fee_detail" => $fee_detail,
+    //                         "nominal" => $nominal,
+    //                     ];
+    //                 }
+    //             }
+    //         }
+    //
+    //         // Mengumpulkan detail relation
+    //         if ($request->has("rname_e_relation")) {
+    //             foreach ($request->rname_e_relation as $key => $name) {
+    //                 $position = $request->rposition_e_relation[$key];
+    //                 $company = $request->rcompany_e_relation[$key];
+    //                 $purpose = $request->rpurpose_e_relation[$key];
+    //
+    //                 // Memastikan semua data yang diperlukan untuk relation terisi
+    //                 if (
+    //                     !empty($name) &&
+    //                     !empty($position) &&
+    //                     !empty($company) &&
+    //                     !empty($purpose)
+    //                 ) {
+    //                     $relation_e[] = [
+    //                         "name" => $name,
+    //                         "position" => $position,
+    //                         "company" => $company,
+    //                         "purpose" => $purpose,
+    //                         "relation_type" => array_filter(
+    //                             [
+    //                                 "Food" =>
+    //                                     !empty(
+    //                                         $request->food_e_relation[$key]
+    //                                     ) &&
+    //                                     $request->food_e_relation[$key] ===
+    //                                         "food",
+    //                                 "Transport" =>
+    //                                     !empty(
+    //                                         $request->transport_e_relation[$key]
+    //                                     ) &&
+    //                                     $request->transport_e_relation[$key] ===
+    //                                         "transport",
+    //                                 "Accommodation" =>
+    //                                     !empty(
+    //                                         $request->accommodation_e_relation[
+    //                                             $key
+    //                                         ]
+    //                                     ) &&
+    //                                     $request->accommodation_e_relation[
+    //                                         $key
+    //                                     ] === "accommodation",
+    //                                 "Gift" =>
+    //                                     !empty(
+    //                                         $request->gift_e_relation[$key]
+    //                                     ) &&
+    //                                     $request->gift_e_relation[$key] ===
+    //                                         "gift",
+    //                                 "Fund" =>
+    //                                     !empty(
+    //                                         $request->fund_e_relation[$key]
+    //                                     ) &&
+    //                                     $request->fund_e_relation[$key] ===
+    //                                         "fund",
+    //                                 "Meeting" =>
+    //                                     !empty(
+    //                                         $request->meeting_e_relation[$key]
+    //                                     ) &&
+    //                                     $request->meeting_e_relation[$key] ===
+    //                                         "meeting",
+    //                                 "Event" =>
+    //                                     !empty(
+    //                                         $request->event_e_relation[$key]
+    //                                     ) &&
+    //                                     $request->event_e_relation[$key] ===
+    //                                         "event",
+    //                             ],
+    //                             fn($checked) => $checked,
+    //                         ),
+    //                     ];
+    //                 }
+    //             }
+    //         }
+    //
+    //         // Gabungkan detail entertain dan relation, lalu masukkan ke detail_ca
+    //         $detail_ca = [
+    //             "detail_e" => $detail_e,
+    //             "relation_e" => $relation_e,
+    //         ];
+    //
+    //         $detail_ent = $detail_ca;
+    //         // dd($detail_ca);
+    //         $ent->detail_ca = json_encode($detail_ca);
+    //         $ent->declare_ca = json_encode($detail_ca);
+    //         $ent->save();
+    //
+    //         if ($statusValue !== "Draft") {
+    //             $model = $ent;
+    //
+    //             $model->status_id = $managerL1;
+    //
+    //             $cek_director_id = Employee::select([
+    //                 "dsg.department_level2",
+    //                 "dsg2.director_flag",
+    //                 DB::raw(
+    //                     "SUBSTRING_INDEX(SUBSTRING_INDEX(dsg.department_level2, '(', -1), ')', 1) AS department_director",
+    //                 ),
+    //                 "dsg2.designation_name",
+    //                 "dsg2.job_code",
+    //                 "emp.fullname",
+    //                 "emp.employee_id",
+    //             ])
+    //                 ->leftJoin(
+    //                     "designations as dsg",
+    //                     "dsg.job_code",
+    //                     "=",
+    //                     "employees.designation_code",
+    //                 )
+    //                 ->leftJoin(
+    //                     "designations as dsg2",
+    //                     "dsg2.department_code",
+    //                     "=",
+    //                     DB::raw(
+    //                         "SUBSTRING_INDEX(SUBSTRING_INDEX(dsg.department_level2, '(', -1), ')', 1)",
+    //                     ),
+    //                 )
+    //                 ->leftJoin(
+    //                     "employees as emp",
+    //                     "emp.designation_code",
+    //                     "=",
+    //                     "dsg2.job_code",
+    //                 )
+    //                 ->where(
+    //                     "employees.designation_code",
+    //                     "=",
+    //                     $employee->designation_code,
+    //                 )
+    //                 ->where("dsg2.director_flag", "=", "F")
+    //                 ->get();
+    //
+    //             $director_id = "";
+    //
+    //             if ($cek_director_id->isNotEmpty()) {
+    //                 $director_id = $cek_director_id->first()->employee_id;
+    //             }
+    //             //cek matrix approval
+    //
+    //             $total_ca = str_replace(".", "", $request->total_ent_detail);
+    //             // dd($total_ca);
+    //             // dd($employee->group_company);
+    //             // dd($request->bb_perusahaan);
+    //             $data_matrix_approvals = MatrixApproval::where("modul", "dns")
+    //                 ->where(
+    //                     "group_company",
+    //                     "like",
+    //                     "%" . $employee->group_company . "%",
+    //                 )
+    //                 ->where(
+    //                     "contribution_level_code",
+    //                     "like",
+    //                     "%" . $request->bb_perusahaan . "%",
+    //                 )
+    //                 ->where(
+    //                     "job_level",
+    //                     "like",
+    //                     "%" . $employee->job_level . "%",
+    //                 )
+    //                 ->whereRaw(
+    //                     '
+    //         ? BETWEEN
+    //         CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND
+    //         CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+    //                     [$total_ca],
+    //                 )
+    //                 ->get();
+    //
+    //             // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
+    //             $data_approval_setting = ApprovalSetting::where("company_names", "like", "%" . $employee->group_company . "%")
+    //                 ->where(function ($query) use ($employee) {
+    //                     $query->where("contribution_level_codes", "like", "%" . $employee->contribution_level_code . "%")
+    //                         ->orWhere("contribution_level_codes", null);
+    //                 })
+    //                 ->where(function ($query) use ($employee) {
+    //                     $query->where("work_areas", "like", "%" . $employee->work_area_code . "%")
+    //                         ->orWhere("work_areas", null);
+    //                 })
+    //                 ->first();
+    //
+    //             foreach ($data_matrix_approvals as $data_matrix_approval) {
+    //                 if ($data_matrix_approval->employee_id == "cek_L1") {
+    //                     $employee_id = $managerL1;
+    //                 } elseif ($data_matrix_approval->employee_id == "cek_L2") {
+    //                     $employee_id = $managerL2;
+    //                 } elseif (
+    //                     $data_matrix_approval->employee_id == "cek_director"
+    //                 ) {
+    //                     $employee_id = $director_id;
+    //                 } else {
+    //                     $employee_id = $data_matrix_approval->employee_id;
+    //                 }
+    //
+    //                 // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
+    //                 if ($data_approval_setting) {
+    //                     if ($data_approval_setting->hcga_employee_id && ($data_matrix_approval->desc == "Dept Head HC GA" || $data_matrix_approval->desc == "HC GA")) {
+    //                         $employee_id = $data_approval_setting->hcga_employee_id;
+    //                     }
+    //
+    //                     if ($data_approval_setting->ktu_employee_id && $data_matrix_approval->desc == "Dept Head AR & AP") {
+    //                         $employee_id = $data_approval_setting->ktu_employee_id;
+    //                     }
+    //                 }
+    //
+    //                 if ($employee_id != null && $employee_id != "-") {
+    //                     $model_approval = new ca_approval();
+    //                     $model_approval->ca_id = $ent_id;
+    //                     $model_approval->role_name =
+    //                         $data_matrix_approval->desc;
+    //                     $model_approval->employee_id = $employee_id;
+    //                     $model_approval->layer = $data_matrix_approval->layer;
+    //                     $model_approval->approval_status = "Pending";
+    //
+    //                     // Simpan data ke database
+    //                     $model_approval->save();
+    //                 }
+    //
+    //                 // WE DON'T NEED THIS
+    //                 // $model_approval->save();
+    //             }
+    //             $ent->save();
+    //         }
+    //     }
+    //
+    //     if ($statusValue !== "Draft") {
+    //         // Get manager email
+    //         $managerEmail = Employee::where("employee_id", $managerL1)
+    //             ->pluck("email")
+    //             ->first();
+    //         // $managerEmail = "dali.kewara@kpn-corp.com";
+    //         $group_company = Employee::where("id", $employee->id)
+    //             ->pluck("group_company")
+    //             ->first();
+    //
+    //         $imagePath = public_path("images/kop.jpg");
+    //         $imageContent = file_get_contents($imagePath);
+    //         $employeeName = Employee::where("id", $userId)
+    //             ->pluck("fullname")
+    //             ->first();
+    //         $base64Image =
+    //             "data:image/png;base64," . base64_encode($imageContent);
+    //         $textNotification =
+    //             "requesting a Business Travel and waiting for your approval with the following details :";
+    //         $managerName = Employee::where("employee_id", $managerL1)
+    //             ->pluck("fullname")
+    //             ->first();
+    //         $isEnt = $request->ent === "Ya";
+    //         $isCa = $request->ca === "Ya";
+    //
+    //         if ($managerEmail) {
+    //             $detail_ca_ntf = isset($detail_ca_ntf) ? $detail_ca_ntf : [];
+    //             $detail_ent = isset($detail_ent) ? $detail_ent : [];
+    //             $caDetails = [
+    //                 "total_days_perdiem" => array_sum(
+    //                     array_column(
+    //                         $detail_ca_ntf["detail_perdiem"] ?? [],
+    //                         "total_days",
+    //                     ),
+    //                 ),
+    //                 "total_amount_perdiem" => array_sum(
+    //                     array_column(
+    //                         $detail_ca_ntf["detail_perdiem"] ?? [],
+    //                         "nominal",
+    //                     ),
+    //                 ),
+    //
+    //                 "total_days_transport" => count(
+    //                     $detail_ca_ntf["detail_transport"] ?? [],
+    //                 ),
+    //                 "total_amount_transport" => array_sum(
+    //                     array_column(
+    //                         $detail_ca_ntf["detail_transport"] ?? [],
+    //                         "nominal",
+    //                     ),
+    //                 ),
+    //
+    //                 "total_days_accommodation" => array_sum(
+    //                     array_column(
+    //                         $detail_ca_ntf["detail_penginapan"] ?? [],
+    //                         "total_days",
+    //                     ),
+    //                 ),
+    //                 "total_amount_accommodation" => array_sum(
+    //                     array_column(
+    //                         $detail_ca_ntf["detail_penginapan"] ?? [],
+    //                         "nominal",
+    //                     ),
+    //                 ),
+    //
+    //                 "total_days_others" => count(
+    //                     $detail_ca_ntf["detail_lainnya"] ?? [],
+    //                 ),
+    //                 "total_amount_others" => array_sum(
+    //                     array_column(
+    //                         $detail_ca_ntf["detail_lainnya"] ?? [],
+    //                         "nominal",
+    //                     ),
+    //                 ),
+    //
+    //                 "total_days_meals" => count(
+    //                     $detail_ca_ntf["detail_meals"] ?? [],
+    //                 ),
+    //                 "total_amount_meals" => array_sum(
+    //                     array_column(
+    //                         $detail_ca_ntf["detail_meals"] ?? [],
+    //                         "nominal",
+    //                     ),
+    //                 ),
+    //             ];
+    //             $entDetails = [
+    //                 "total_amount_ent" => array_sum(
+    //                     array_column($detail_ent["detail_e"] ?? [], "nominal"),
+    //                 ),
+    //             ];
+    //             // Fetch ticket and hotel details with proper conditions
+    //             $ticketDetails = Tiket::where("no_sppd", $businessTrip->no_sppd)
+    //                 ->where(function ($query) {
+    //                     $query
+    //                         ->where("tkt_only", "!=", "Y")
+    //                         ->orWhereNull("tkt_only"); // This handles the case where tkt_only is null
+    //                 })
+    //                 ->get();
+    //
+    //             $hotelDetails = Hotel::where("no_sppd", $businessTrip->no_sppd)
+    //                 ->where(function ($query) {
+    //                     $query
+    //                         ->where("hotel_only", "!=", "Y")
+    //                         ->orWhereNull("hotel_only"); // This handles the case where hotel_only is null
+    //                 })
+    //                 ->get();
+    //
+    //             $messDetails = Mess::where("no_sppd", $businessTrip->no_sppd)
+    //                 ->where(function ($query) {
+    //                     $query
+    //                         ->where("mess_only", "!=", "Y")
+    //                         ->orWhereNull("mess_only");
+    //                 })
+    //                 ->get();
+    //
+    //             $taksiDetails = Taksi::where(
+    //                 "no_sppd",
+    //                 $businessTrip->no_sppd,
+    //             )->first();
+    //
+    //             $approvalLink = route("approve.business.trip", [
+    //                 "id" => urlencode($businessTrip->id),
+    //                 "manager_id" => $businessTrip->manager_l1_id,
+    //                 "status" => "Pending L2",
+    //             ]);
+    //
+    //             $revisionLink = route("revision.link", [
+    //                 "id" => urlencode($businessTrip->id),
+    //                 "manager_id" => $businessTrip->manager_l1_id,
+    //                 "status" => "Request Revision",
+    //             ]);
+    //
+    //             $rejectionLink = route("reject.link", [
+    //                 "id" => urlencode($businessTrip->id),
+    //                 "manager_id" => $businessTrip->manager_l1_id,
+    //                 "status" => "Rejected",
+    //             ]);
+    //
+    //             // Send an email with the detailed business trip information
+    //             try {
+    //                 Mail::to($managerEmail)
+    //                     ->bcc("dali.kewara@kpn-corp.com")
+    //                     ->send(
+    //                         new BusinessTripNotification(
+    //                             $businessTrip,
+    //                             $hotelDetails,
+    //                             $ticketDetails,
+    //                             $taksiDetails,
+    //                             $caDetails,
+    //                             $managerName,
+    //                             $approvalLink,
+    //                             $revisionLink,
+    //                             $rejectionLink,
+    //                             $employeeName,
+    //                             $base64Image,
+    //                             $textNotification,
+    //                             $isEnt,
+    //                             $isCa,
+    //                             $entDetails,
+    //                             $group_company,
+    //                             $messDetails,
+    //                         ),
+    //                     );
+    //             } catch (\Exception $e) {
+    //                 Log::error(
+    //                     "Email Create Business Travel tidak terkirim: " .
+    //                         $e->getMessage() .
+    //                         " | File: " .
+    //                         $e->getFile() .
+    //                         " | Line: " .
+    //                         $e->getLine(),
+    //                 );
+    //                 Log::info("messDetails: " . json_encode($messDetails));
+    //             }
+    //         }
+    //     }
+    //     return redirect()
+    //         ->route("businessTrip")
+    //         ->with("success", "Request Successfully Added");
+    // }
 
     public function businessTripCreate(Request $request)
     {
@@ -6058,6 +9299,12 @@ class BusinessTripController extends Controller
 
         $managerL1 = $deptHeadManager->employee_id;
         $managerL2 = $deptHeadManager->manager_l1_id;
+
+        $specialCaseApprovals = $this->specialCaseApproval($employee);
+        if ($specialCaseApprovals) {
+            $managerL1 = $specialCaseApprovals["l1"];
+            $managerL2 = $specialCaseApprovals["l2"];
+        }
 
         $isJobLevel = MatrixApproval::where("modul", "businesstrip")
             ->where(
@@ -6257,6 +9504,8 @@ class BusinessTripController extends Controller
                     "type_tkt" => $request->type_tkt_dalam_kota,
                     "ket_tkt" => $request->ket_tkt_dalam_kota,
                     "approval_status" => $statusValue,
+                    "others_dari_tkt" => $request->others_dari_tkt_dalam_kota,
+                    "others_ke_tkt" => $request->others_ke_tkt_dalam_kota,
                 ];
             } else {
                 $ticketData = [
@@ -6272,15 +9521,16 @@ class BusinessTripController extends Controller
                     "ket_tkt" => $request->ket_tkt,
                     "approval_status" => $statusValue,
                     "jns_dinas_tkt" => "Dinas",
+                    "others_dari_tkt" => $request->others_dari_tkt,
+                    "others_ke_tkt" => $request->others_ke_tkt,
                 ];
             }
 
             foreach ($ticketData["dari_tkt"] as $key => $value) {
                 if (!empty($value)) {
-                    $ktp = Employee::where(
-                        "ktp",
-                        $ticketData["noktp_tkt"][$key],
-                    )->first();
+                    $ktp = Employee::findByKtp(
+                        $ticketData["noktp_tkt"][$key] ?? null,
+                    );
                     // $employee_data = Employee::where('ktp', $value)->first();
 
                     $tiket = new Tiket();
@@ -6316,6 +9566,14 @@ class BusinessTripController extends Controller
                     $tiket->manager_l2_id =
                         $isJobLevel->count() == 1 ? "-" : $managerL2;
                     $tiket->jns_dinas_tkt = "Dinas";
+
+                    if (!empty($ticketData["others_dari_tkt"][$key])) {
+                        $tiket->dari_tkt = $ticketData["others_dari_tkt"][$key];
+                    }
+
+                    if (!empty($ticketData["others_ke_tkt"][$key])) {
+                        $tiket->ke_tkt = $ticketData["others_ke_tkt"][$key];
+                    }
 
                     $tiket->save();
                 }
@@ -6620,6 +9878,48 @@ class BusinessTripController extends Controller
                     )
                     ->get();
 
+                $data_matrix_approvals_specific_employee = MatrixApproval::where(
+                        "modul",
+                        "like",
+                        "%dns%"
+                    )
+                    ->where(
+                        "specific_employee_id",
+                        $employee->employee_id
+                    )
+                    ->whereRaw(
+                        '
+                            ? BETWEEN
+                            CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND
+                            CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+                        [$total_ca],
+                    )
+                    ->get();
+
+                $data_matrix_approvals_specific_office_location = MatrixApproval::where(
+                        "modul",
+                        "like",
+                        "%dns%"
+                    )
+                    ->where(
+                        "group_company",
+                        "like",
+                        "%" . $employee->group_company . "%",
+                    )
+                    ->where(
+                        "specific_office_location",
+                        "like",
+                        "%" . $employee->office_area . "%",
+                    )
+                    ->whereRaw(
+                        '
+                            ? BETWEEN
+                            CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND
+                            CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+                        [$total_ca],
+                    )
+                    ->get();
+
                 // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
                 $data_approval_setting = ApprovalSetting::where("company_names", "like", "%" . $employee->group_company . "%")
                     ->where(function ($query) use ($employee) {
@@ -6632,7 +9932,15 @@ class BusinessTripController extends Controller
                     })
                     ->first();
 
-                foreach ($data_matrix_approvals as $data_matrix_approval) {
+                if ($data_matrix_approvals_specific_employee->isNotEmpty()) {
+                    $used_data_matrix_approvals = $data_matrix_approvals_specific_employee;
+                } else if ($data_matrix_approvals_specific_office_location->isNotEmpty()) {
+                    $used_data_matrix_approvals = $data_matrix_approvals_specific_office_location;
+                } else {
+                    $used_data_matrix_approvals = $data_matrix_approvals;
+                }
+
+                foreach ($used_data_matrix_approvals as $data_matrix_approval) {
                     if ($data_matrix_approval->employee_id == "cek_L1") {
                         $employee_id = $managerL1;
                     } elseif ($data_matrix_approval->employee_id == "cek_L2") {
@@ -6646,7 +9954,7 @@ class BusinessTripController extends Controller
                     }
 
                     // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
-                    if ($data_approval_setting) {
+                    if ($data_approval_setting && $data_matrix_approvals_specific_employee->isEmpty()) {
                         if ($data_approval_setting->hcga_employee_id && ($data_matrix_approval->desc == "Dept Head HC GA" || $data_matrix_approval->desc == "HC GA")) {
                             $employee_id = $data_approval_setting->hcga_employee_id;
                         }
@@ -6656,7 +9964,7 @@ class BusinessTripController extends Controller
                         }
                     }
 
-                    if ($employee_id != null) {
+                    if ($employee_id != null && $employee_id != "-") {
                         $model_approval = new ca_approval();
                         $model_approval->ca_id = $ca_id;
                         $model_approval->role_name =
@@ -6917,6 +10225,48 @@ class BusinessTripController extends Controller
                     )
                     ->get();
 
+                $data_matrix_approvals_specific_employee = MatrixApproval::where(
+                        "modul",
+                        "like",
+                        "%dns%"
+                    )
+                    ->where(
+                        "specific_employee_id",
+                        $employee->employee_id
+                    )
+                    ->whereRaw(
+                        '
+            ? BETWEEN
+            CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND
+            CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+                        [$total_ca],
+                    )
+                    ->get();
+
+                $data_matrix_approvals_specific_office_location = MatrixApproval::where(
+                        "modul",
+                        "like",
+                        "%dns%"
+                    )
+                    ->where(
+                        "group_company",
+                        "like",
+                        "%" . $employee->group_company . "%",
+                    )
+                    ->where(
+                        "specific_office_location",
+                        "like",
+                        "%" . $employee->office_area . "%",
+                    )
+                    ->whereRaw(
+                        '
+            ? BETWEEN
+            CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND
+            CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+                        [$total_ca],
+                    )
+                    ->get();
+
                 // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
                 $data_approval_setting = ApprovalSetting::where("company_names", "like", "%" . $employee->group_company . "%")
                     ->where(function ($query) use ($employee) {
@@ -6929,7 +10279,15 @@ class BusinessTripController extends Controller
                     })
                     ->first();
 
-                foreach ($data_matrix_approvals as $data_matrix_approval) {
+                if ($data_matrix_approvals_specific_employee->isNotEmpty()) {
+                    $used_data_matrix_approvals = $data_matrix_approvals_specific_employee;
+                } else if ($data_matrix_approvals_specific_office_location->isNotEmpty()) {
+                    $used_data_matrix_approvals = $data_matrix_approvals_specific_office_location;
+                } else {
+                    $used_data_matrix_approvals = $data_matrix_approvals;
+                }
+
+                foreach ($used_data_matrix_approvals as $data_matrix_approval) {
                     if ($data_matrix_approval->employee_id == "cek_L1") {
                         $employee_id = $managerL1;
                     } elseif ($data_matrix_approval->employee_id == "cek_L2") {
@@ -6943,7 +10301,7 @@ class BusinessTripController extends Controller
                     }
 
                     // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
-                    if ($data_approval_setting) {
+                    if ($data_approval_setting && $data_matrix_approvals_specific_employee->isEmpty()) {
                         if ($data_approval_setting->hcga_employee_id && ($data_matrix_approval->desc == "Dept Head HC GA" || $data_matrix_approval->desc == "HC GA")) {
                             $employee_id = $data_approval_setting->hcga_employee_id;
                         }
@@ -6953,7 +10311,7 @@ class BusinessTripController extends Controller
                         }
                     }
 
-                    if ($employee_id != null) {
+                    if ($employee_id != null && $employee_id != "-") {
                         $model_approval = new ca_approval();
                         $model_approval->ca_id = $ent_id;
                         $model_approval->role_name =
@@ -7469,7 +10827,11 @@ class BusinessTripController extends Controller
         }
 
         if (!empty($permissionCompanies)) {
-            $query->whereIn("bb_perusahaan", $permissionCompanies);
+            $query->whereHas("employee", function ($query) use (
+                $permissionCompanies,
+            ) {
+                $query->whereIn("contribution_level_code", $permissionCompanies);
+            });
         }
 
         if (!empty($permissionGroupCompanies)) {
@@ -7607,7 +10969,11 @@ class BusinessTripController extends Controller
         }
 
         if (!empty($permissionCompanies)) {
-            $query->whereIn("bb_perusahaan", $permissionCompanies);
+            $query->whereHas("employee", function ($query) use (
+                $permissionCompanies,
+            ) {
+                $query->whereIn("contribution_level_code", $permissionCompanies);
+            });
         }
 
         if (!empty($permissionGroupCompanies)) {
@@ -7717,10 +11083,10 @@ class BusinessTripController extends Controller
         $userId = $n->user_id;
         $employee_data = Employee::where("id", $n->user_id)->first();
 
-        if (
-            $employee_data->group_company == "Plantations" ||
-            $employee_data->group_company == "KPN Plantations"
-        ) {
+        if (in_array(strtolower($employee_data->group_company), [
+            "plantations",
+            "kpn plantations"
+        ])) {
             $allowance = "Perdiem";
         } else {
             $allowance = "Allowance";
@@ -8944,10 +12310,10 @@ class BusinessTripController extends Controller
             ->first();
         $job_level_number = (int) preg_replace("/[^0-9]/", "", $job_level);
 
-        if (
-            $employee_data->group_company == "Plantations" ||
-            $employee_data->group_company == "KPN Plantations"
-        ) {
+        if (in_array(strtolower($employee_data->group_company), [
+            "plantations",
+            "kpn plantations"
+        ])) {
             $allowance = "Perdiem";
         } else {
             $allowance = "Allowance";
@@ -9046,6 +12412,15 @@ class BusinessTripController extends Controller
         // dd($taksi->toArray());
 
         $holiday = master_holiday::pluck("tanggal_libur")->toArray();
+        $transportHubs = TransportHub::where("is_active", true);
+
+        if (in_array(strtolower($employee_data->group_company), [
+            "downstream"
+        ])) {
+            $transportHubs = $transportHubs->where("group_company", "Downstream");
+        }
+
+        $transportHubs = $transportHubs->pluck("name");
 
         $parentLink = "Business Travel Approval";
         $link = "Approval Details";
@@ -9075,6 +12450,7 @@ class BusinessTripController extends Controller
             "job_level_number" => $job_level_number,
             "messData" => $messData,
             "holiday" => $holiday,
+            "transport_hubs" => $transportHubs
         ]);
     }
 
@@ -13304,6 +16680,67 @@ class BusinessTripController extends Controller
         );
     }
 
+    public function getAttachmentsAdmin($id) {
+        try {
+            $transaction = BusinessTrip::where("id", $id)->first();
+            if (!$transaction) {
+                return response()->json([
+                    'ca_attachments' => null
+                ]);
+            }
+
+            $ca_transactions = CATransaction::where("no_sppd", $transaction->no_sppd)->get();
+            if (!$ca_transactions || $ca_transactions->isEmpty()) {
+                return response()->json([
+                    'ca_attachments' => null
+                ]);
+            }
+
+            $caAttachments = [];
+
+            foreach ($ca_transactions as $ca_transaction) {
+                $attachmentPaths = AttachmentHelper::resolve_paths($ca_transaction->prove_declare);
+
+                foreach ($attachmentPaths as $attachmentPath) {
+                    // Normalize slash
+                    $attachmentPath = str_replace('\\', '/', $attachmentPath);
+
+                    // Ambil path setelah storage/app/public/
+                    $marker = 'storage/app/public/';
+
+                    $position = strpos($attachmentPath, $marker);
+
+                    if ($position !== false) {
+                        $relativePath = substr(
+                            $attachmentPath,
+                            $position + strlen($marker)
+                        );
+                    } else {
+                        $relativePath = $attachmentPath;
+                    }
+
+                    $caAttachments[] = [
+                        'url' => route('cashadvanced.admin.attachment.view', [
+                            'id' => $ca_transaction->id,
+                            'path' => $relativePath,
+                        ]),
+                        "name" => basename($attachmentPath),
+                        "no_ca" => $ca_transaction->no_ca,
+                    ];
+                }
+            }
+
+            return response()->json([
+                'ca_attachments' => $caAttachments,
+            ]);
+        } catch (Exception $e) {
+            return response()->json([
+                'ca_attachments' => null,
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
     private function generateNoSppd()
     {
         $currentYear = date("Y");
@@ -13498,6 +16935,45 @@ class BusinessTripController extends Controller
         return $newNoCa;
     }
 
+    private function generateNoDeclaration()
+    {
+        $currentYear = date("Y");
+        $currentMonth = date("n");
+        $romanMonth = $this->getRomanMonth($currentMonth);
+
+        $lastTransaction = BusinessTrip::whereYear("created_at", $currentYear)
+            ->where("no_declaration", "LIKE", "%/$currentYear")
+            ->orderByRaw(
+                "CAST(SUBSTRING_INDEX(no_declaration, '/', 1) AS UNSIGNED) DESC",
+            )
+            ->withTrashed()
+            ->first();
+
+        if (
+            $lastTransaction &&
+            preg_match(
+                "/(\d{1,5})\/DEC-SPPD\/([IVX]+)\/\d{4}/",
+                $lastTransaction->no_declaration,
+                $matches,
+            )
+        ) {
+            $lastNumber = intval($matches[1]);
+        } else {
+            $lastNumber = 0;
+        }
+
+        $newNumber = $lastNumber + 1;
+
+        $formattedNumber =
+            $newNumber < 1000
+                ? str_pad($newNumber, 4, "0", STR_PAD_LEFT)
+                : $newNumber;
+
+        $newNoDeclaration = "$formattedNumber/DEC-SPPD/$romanMonth/$currentYear";
+
+        return $newNoDeclaration;
+    }
+
     private function findDepartmentHead($employee)
     {
         $priority = ApprovalPriority::where(
@@ -13672,5 +17148,80 @@ class BusinessTripController extends Controller
                 "error" => $e->getMessage(),
             ]);
         }
+    }
+
+    private function specialCaseApproval($employee) {
+        if (!$employee) {
+            return false;
+        }
+
+        if ($employee->employee_id == "01126010017") {
+            return [
+                "l1" => "01126010012",
+                "l2" => "-",
+                "l3" => "-",
+                "l4" => "-",
+                "l5" => "-",
+                "l6" => "-",
+                "l7" => "-",
+            ];
+        } else if ($employee->employee_id == "01116020002") {
+            return [
+                "l1" => "01126010012",
+                "l2" => "-",
+                "l3" => "-",
+                "l4" => "-",
+                "l5" => "-",
+                "l6" => "-",
+                "l7" => "-",
+            ];
+        } else if ($employee->employee_id == "01112040001") {
+            return [
+                "l1" => "01126010012",
+                "l2" => "-",
+                "l3" => "-",
+                "l4" => "-",
+                "l5" => "-",
+                "l6" => "-",
+                "l7" => "-",
+            ];
+        } else if ($employee->employee_id == "02114020045") {
+            return [
+                "l1" => "01113090005",
+                "l2" => "01123090014",
+            ];
+        } else if ($employee->employee_id == "01118120004") {
+            return [
+                "l1" => "03125040086",
+                "l2" => "-",
+                "l3" => "-",
+                "l4" => "-",
+                "l5" => "-",
+                "l6" => "-",
+                "l7" => "-",
+            ];
+        } else if ($employee->employee_id == "01110100001") {
+            return [
+                "l1" => "03125040086",
+                "l2" => "-",
+                "l3" => "-",
+                "l4" => "-",
+                "l5" => "-",
+                "l6" => "-",
+                "l7" => "-",
+            ];
+        } else if ($employee->employee_id == "03126010125") {
+            return [
+                "l1" => "03125040086",
+                "l2" => "-",
+                "l3" => "-",
+                "l4" => "-",
+                "l5" => "-",
+                "l6" => "-",
+                "l7" => "-",
+            ];
+        }
+
+        return false;
     }
 }

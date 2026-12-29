@@ -102,6 +102,15 @@
                             <div id="dynamicForms" class="row"></div>
                             <div id="bpjsCoverContainer" class="row"></div>
 
+                            @if (auth()->check() && (auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+                                "downstream",
+                                "plantations",
+                                "kpn plantations"
+                            ])))
+                                <div id="employeeCoveredAmountContainer" class="row"></div>
+                                <div id="companyCoveredAmountContainer" class="row"></div>
+                            @endif
+
                             <div class="row mb-2">
                                 <div class="col-md-12 mt-2">
                                     <label for="" class="form-label">Admin Notes</label>
@@ -187,6 +196,15 @@
                         </form>
 
                         <div class="d-flex justify-content-end mt-4">
+                            @if (auth()->check() && (auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+                                "downstream",
+                                "property",
+                                "plantations",
+                                "kpn plantations"
+                            ])))
+                                <button id="revise-button" type="button" class="btn btn-warning rounded-pill revise-button" style="margin-right: 10px"
+                                    name="action_submit" value="Revise" data-bs-toggle="modal" data-bs-target="#reviseReasonModal">Revise</button>
+                            @endif
                             <button type="button" class="btn btn-outline-primary rounded-pill" data-bs-toggle="modal"
                                 data-bs-target="#rejectReasonModal" style="padding: 0.5rem 1rem; margin-right: 10px">
                                 Reject
@@ -209,6 +227,49 @@
             </div>
         </div>
     </div>
+
+    <!-- Revise Reason Modal -->
+    @if (auth()->check() && (auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+        "downstream",
+        "property",
+        "plantations",
+        "kpn plantations"
+    ])))
+        <div class="modal fade" id="reviseReasonModal" tabindex="-1" aria-labelledby="reviseReasonModalLabel"
+            aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow">
+                    <div class="modal-header bg-light border-bottom-0">
+                        <h5 class="modal-title" id="reviseReasonModalLabel" style="color: #333; font-weight: 600;">Revise
+                            Reason</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <form id="reviseReasonForm" method="POST"
+                            action="/medical/approval/form-approval/update/revise/{{ $medic->usage_id }}">
+                            @csrf
+                            @method('PUT')
+                            <input type="hidden" name="status_approval" value="Revise">
+
+                            <div class="mb-3">
+                                <label for="revise_info" class="form-label" style="color: #555; font-weight: 500;">Please
+                                    provide a reason for revise:</label>
+                                <textarea class="form-control border-2" name="revise_info" id="revise_info" rows="4" required
+                                    style="resize: vertical; min-height: 100px;"></textarea>
+                            </div>
+
+                            <div class="d-flex justify-content-end mt-4">
+                                <button type="button" class="btn btn-outline-primary rounded-pill me-2"
+                                    data-bs-dismiss="modal" style="min-width: 100px;">Cancel</button>
+                                <button type="submit" class="btn btn-primary rounded-pill"
+                                    style="min-width: 100px;">Submit</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
 
     <!-- Rejection Reason Modal -->
     <div class="modal fade" id="rejectReasonModal" tabindex="-1" aria-labelledby="rejectReasonModalLabel"
@@ -247,6 +308,145 @@
     </div>
 
     <!--<script src="{{ asset('/js/medical/medical-approval.js') }}"></script>-->
+
+    @if (auth()->check() && (auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+        "downstream",
+        "plantations",
+        "kpn plantations"
+    ])))
+        <script>
+            $(document).ready(function () {
+                var typeToNameMap = {};
+
+                medicalTypeData.forEach(function (type) {
+                    typeToNameMap[type.medical_type] = type.name;
+                });
+
+                function generateEmployeeCoveredAmountContainer(selectedTypes) {
+                    var container = $("#employeeCoveredAmountContainer");
+
+                    container.empty();
+
+                    if (selectedTypes && selectedTypes.length > 0) {
+                        selectedTypes.forEach(function (type) {
+                            var balanceValue = balanceEmployeeCoveredMapping[type];
+
+                            if (balanceValue === '' || balanceValue == null) {
+                                return;
+                            }
+
+                            var formattedValue = formatCurrency(balanceValue);
+                            var formGroup = `
+                            <div class="col-md-3 mb-3">
+                                <label for="${type}" class="form-label">${type} Employee Covered Amount</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">Rp</span>
+                                    <input type="text" class="form-control currency-input" id="${type}" name="medical_costs[${type}]" placeholder="0" value="${formattedValue}" disabled>
+                                </div>
+                            </div>
+                        `;
+                            container.append(formGroup);
+                        });
+
+                        initCurrencyFormatting();
+                    }
+                }
+
+                $("#medical_type").on("change", function () {
+                    var selectedTypes = $(this).val();
+
+                    generateEmployeeCoveredAmountContainer(selectedTypes);
+                });
+
+                function initCurrencyFormatting() {
+                    $(".currency-input")
+                        .off("input")
+                        .on("input", function () {
+                            var value = $(this).val().replace(/\D/g, "");
+                            $(this).val(formatCurrency(value));
+                        });
+                }
+
+                function formatCurrency(value) {
+                    var numericValue = parseInt(value.toString().replace(/\D/g, ""), 10) || 0;
+                    return new Intl.NumberFormat("id-ID").format(numericValue);
+                }
+
+                initCurrencyFormatting();
+
+                var initialSelectedTypes = $("#medical_type").val();
+
+                generateEmployeeCoveredAmountContainer(initialSelectedTypes);
+            });
+        </script>
+
+        <script>
+            $(document).ready(function () {
+                var typeToNameMap = {};
+
+                medicalTypeData.forEach(function (type) {
+                    typeToNameMap[type.medical_type] = type.name;
+                });
+
+                function generateCompanyCoveredAmountContainer(selectedTypes) {
+                    var container = $("#companyCoveredAmountContainer");
+
+                    container.empty();
+
+                    if (selectedTypes && selectedTypes.length > 0) {
+                        selectedTypes.forEach(function (type) {
+                            var balanceValue = balanceCompanyCoveredMapping[type];
+
+                            if (balanceValue === '' || balanceValue == null) {
+                                return;
+                            }
+
+                            var formattedValue = formatCurrency(balanceValue);
+                            var formGroup = `
+                            <div class="col-md-3 mb-3">
+                                <label for="${type}" class="form-label">${type} Company Covered Amount</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">Rp</span>
+                                    <input type="text" class="form-control currency-input" id="${type}" name="medical_costs[${type}]" placeholder="0" value="${formattedValue}" disabled>
+                                </div>
+                            </div>
+                        `;
+                            container.append(formGroup);
+                        });
+
+                        initCurrencyFormatting();
+                    }
+                }
+
+                $("#medical_type").on("change", function () {
+                    var selectedTypes = $(this).val();
+
+                    generateCompanyCoveredAmountContainer(selectedTypes);
+                });
+
+                function initCurrencyFormatting() {
+                    $(".currency-input")
+                        .off("input")
+                        .on("input", function () {
+                            var value = $(this).val().replace(/\D/g, "");
+                            $(this).val(formatCurrency(value));
+                        });
+                }
+
+                function formatCurrency(value) {
+                    var numericValue = parseInt(value.toString().replace(/\D/g, ""), 10) || 0;
+                    return new Intl.NumberFormat("id-ID").format(numericValue);
+                }
+
+                initCurrencyFormatting();
+
+                var initialSelectedTypes = $("#medical_type").val();
+
+                generateCompanyCoveredAmountContainer(initialSelectedTypes);
+            });
+        </script>
+    @endif
+
     <script>
 
         //medical table
@@ -295,7 +495,7 @@
                         var balance = typeToBalanceMap[type]?.[selectedYear] || 0; // Default to 0 if not found
                         var balanceGroup = `
                         <div class="col-md-3 mb-3">
-                            <label for="${type}" class="form-label">${type} Plafond</label>
+                            <label for="${type}" class="form-label">${type} Plafond (After Deduction)</label>
                             <div class="input-group">
                                 <span class="input-group-text">Rp</span>
                                 <input type="text" id="medical_plafond_${type}" class="form-control bg-light" value="${formatCurrency(
@@ -351,7 +551,7 @@
                         var formattedValue = formatCurrency(balanceValue); // Format the initial value
                         var formGroup = `
                         <div class="col-md-3 mb-3">
-                            <label for="${type}" class="form-label">${type}</label>
+                            <label for="${type}" class="form-label">${type} (Verified Amount)</label>
                             <div class="input-group">
                                 <span class="input-group-text">Rp</span>
                                 <input type="text" class="form-control currency-input" id="${type}" name="medical_costs[${type}]" placeholder="0" value="${formattedValue}" disabled>
@@ -497,5 +697,7 @@
         var balanceMapping = @json($balanceMapping);
         var balanceBPJSMapping = @json($balanceBPJSMapping);
         var typeToBalanceMap = @json($balanceData);
+        var balanceEmployeeCoveredMapping = @json($balanceEmployeeCoveredMapping);
+        var balanceCompanyCoveredMapping = @json($balanceCompanyCoveredMapping);
     </script>
 @endsection

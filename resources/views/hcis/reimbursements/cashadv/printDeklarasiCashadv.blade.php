@@ -115,7 +115,7 @@
         <img src="{{ public_path('images/kop.jpg') }}" alt="Kop Surat">
     </div>
     <h5 class="center">Form Declaration Cash Advanced</h5>
-    <h5 class="center">No. {{ $transactions->no_ca }}</h5>
+    <h5 class="center">No. {{ $transactions->no_declaration ?: $transactions->no_ca }}</h5>
 
     <table>
         <tr>
@@ -155,8 +155,15 @@
 
     <table>
         <tr>
-            <td colspan="3"><b>CA Submission Details:</b></td>
+            <td colspan="3"><b>CA Declaration Submission Details:</b></td>
         </tr>
+        @if (!empty($transactions->no_declaration))
+            <tr>
+                <td class="label">No CA</td>
+                <td class="colon">:</td>
+                <td class="value">{{ $transactions->no_ca }}</td>
+            </tr>
+        @endif
         <tr>
             <td class="label">Costing Company</td>
             <td class="colon">:</td>
@@ -202,10 +209,10 @@
 
         <table class="table-approve" style="width: 80%;">
             <tr>
-                <th colspan="5"><b>Detail Cash Advanced :</b></th>
+                <th colspan="5"><b>Detail Cash Advanced Declaration :</b></th>
             </tr>
             <tr class="head-row">
-                <td rowspan="2" style="text-align: center;">Types of Cash Advanced</td>
+                <td rowspan="2" style="text-align: center;">Types of Cash Advanced Declaration</td>
                 <td colspan="2">Plan</td>
                 <td colspan="2">Declaration</td>
             </tr>
@@ -245,7 +252,10 @@
                     <span style="float: right;">{{ number_format(array_sum(array_column($declareCA['detail_perdiem'], 'nominal')), 0, ',', '.') }}</span>
                 </td>
             </tr>
-            @if (isset($detailCA['detail_meals']) && !in_array($transactions->employee->group_company, ['KPN Plantations', 'Plantations']))
+            @if (isset($detailCA['detail_meals']) && !in_array(strtolower($transactions->employee->group_company), [
+                "plantations",
+                "kpn plantations"
+            ]))
             <tr>
                 <td>Meals</td>
                 <td>
@@ -370,10 +380,10 @@
     @elseif ( $transactions->type_ca == 'ndns' )
         <table class="table-approve" style="width: 80%;">
             <tr>
-                <th colspan="5"><b>Detail Cash Advanced :</b></th>
+                <th colspan="5"><b>Detail Cash Advanced Declaration :</b></th>
             </tr>
             <tr class="head-row">
-                <td rowspan="2" style="text-align: center;">Types of Cash Advanced</td>
+                <td rowspan="2" style="text-align: center;">Types of Cash Advanced Declaration</td>
                 <td colspan="2">Plan</td>
                 <td colspan="2">Declaration</td>
             </tr>
@@ -416,10 +426,10 @@
     @elseif ( $transactions->type_ca == 'entr' )
         <table class="table-approve" style="width: 80%;">
             <tr>
-                <th colspan="5"><b>Detail Cash Advanced :</b></th>
+                <th colspan="5"><b>Detail Cash Advanced Declaration :</b></th>
             </tr>
             <tr class="head-row">
-                <td rowspan="2" style="text-align: center;">Types of Cash Advanced</td>
+                <td rowspan="2" style="text-align: center;">Types of Cash Advanced Declaration</td>
                 <td colspan="2">Plan</td>
                 <td colspan="2">Declaration</td>
             </tr>
@@ -461,98 +471,395 @@
         </table>
     @endif
 
-    <div style="page-break-after:always;">
-        <table border=0 style="width: 20%; font-size: 11px;">
-            <tr>
-                <td style="vertical-align: top;">
-                    <table class="table-approve" style="width: 100%; text-align: center; display: inline-table;">
-                        <tr>
-                            <th>Submitted By</th>
-                        </tr>
-                        <tr>
-                            <td>User</td>
-                        </tr>
-                        <tr>
-                            <td><br><br><br><br><br></td>
-                        </tr>
-                        <tr>
-                            <td>{{ $transactions->employee->fullname }}</td>
-                        </tr>
-                        <tr>
-                            <td>{{ $transactions->declaration_at }}</td>
-                        </tr>
-                    </table>
-                </td>
+    @if (
+        auth()->user()->employee &&
+        (
+            (
+                (
+                    strtolower(auth()->user()->employee->group_company ?? '') === 'plantations' ||
+                    strtolower(auth()->user()->employee->group_company ?? '') === 'kpn plantations'
+                )
+                &&
+                (
+                    strtolower(auth()->user()->employee->office_area ?? '') === 'ho gama tower' ||
+                    strtolower(auth()->user()->employee->office_area ?? '') === 'head office - jakarta'
+                )
+            )
+            ||
+            auth()->user()->employee->employee_id === '02114020045'
+        )
+    )
+        <div style="page-break-after:always;">
 
-            </tr>
-        </table>
+            <!-- ================= BARIS ATAS ================= -->
+            <table border="0" style="width: 100%; font-size: 11px;">
+                <tr>
+                    <!-- Kotak 1: Submitted By -->
+                    <td style="width: 25%; vertical-align: top; padding-right: 15px;">
+                        <table class="table-approve" style="width: 100%; text-align: center; display: inline-table;">
+                            <tr>
+                                <th>Submitted By</th>
+                            </tr>
+                            <tr>
+                                <td>User</td>
+                            </tr>
+                            <tr>
+                                <td><br><br><br><br><br></td>
+                            </tr>
+                            <tr>
+                                <td>{{ $transactions->employee->fullname }}</td>
+                            </tr>
+                            <tr>
+                                <td>{{ $transactions->created_at }}</td>
+                            </tr>
+                        </table>
+                    </td>
 
-        <table border=0 style="width: 100%; font-size: 11px;">
-            <tr>
-                <td style="width: 100%;">
-                    <table class="table-approve" style="text-align:center;">
-                        <tr>
-                            <th colspan="{{ count($approval) }}">Approval</th>
-                        </tr>
-                        <tr>
-                            @foreach ($approval as $role)
-                                <td style="width: 20%;">
-                                    @if ($role->role_name == 'Dept Head')
-                                        Approval 1
-                                    @elseif ($role->role_name == 'Div Head')
-                                        Approval 2
-                                    @elseif ($role->role_name == 'Director')
-                                        Approval 3
-                                    @else
-                                        @if ($transactions && $transactions->employee && $transactions->employee->group_company == 'Plantations' && ($transactions->employee->location && $transactions->employee->location->location_type == 'Kebun'))
-                                            @if ($role->role_name == 'Dept Head HC GA')
-                                                HCO Region
-                                            @elseif ($role->role_name == 'HC GA')
-                                                HCO Region
-                                            @elseif ($role->role_name == 'Dept Head AR & AP')
-                                                KTU
+                    <!-- Kotak 2: Dept Head (L1) & Div Head (L2) -->
+                    <td style="width: 75%; vertical-align: top;">
+                        <table class="table-approve" style="width: 100%; text-align:center;">
+                            <tr>
+                                @foreach ($approval as $role)
+                                    @if (in_array($role->role_name, ['Dept Head', 'Div Head']))
+                                        <th>{{ $role->role_name == 'Dept Head' ? 'Verified by' : 'Approved by' }}</th>
+                                    @endif
+                                @endforeach
+                            </tr>
+                            <tr>
+                                @foreach ($approval as $role)
+                                    @if (in_array($role->role_name, ['Dept Head', 'Div Head']))
+                                        <td style="width: 50%;">
+                                            @if ($role->role_name == 'Dept Head')
+                                                Approval 1
+                                            @elseif ($role->role_name == 'Div Head')
+                                                Approval 2
+                                            @elseif ($role->role_name == 'Director')
+                                                Approval 3
+                                            @else
+                                                @if ($role->role_name == 'Dept Head HC GA' && $employee_data->group_company == 'Plantations' && ($employee_data->location && $employee_data->location->location_type == 'Kebun'))
+                                                    HCO Region
+                                                @elseif ($role->role_name == 'HC GA' && $employee_data->group_company == 'Plantations' && ($employee_data->location && $employee_data->location->location_type == 'Kebun'))
+                                                    HCO Region
+                                                @elseif ($role->role_name == 'Dept Head AR & AP' && $employee_data->group_company == 'Plantations' && ($employee_data->location && $employee_data->location->location_type == 'Kebun'))
+                                                    KTU
+                                                @else
+                                                    {{ $role->role_name }}
+                                                @endif
+                                            @endif
+                                        </td>
+                                    @endif
+                                @endforeach
+                            </tr>
+                            <tr>
+                                @foreach ($approval as $role)
+                                    @if (in_array($role->role_name, ['Dept Head', 'Div Head']))
+                                        <td>
+                                            @if ($role->approval_status == 'Approved')
+                                                <br><img src="{{ asset('images/approved_64.png')}}" alt="logo">
+                                            @elseif (isset($sppds) && (($role->layer==1 && optional($sppds->latestApprovalL1)->approved_at<>'') || ($role->layer==2 && optional($sppds->latestApprovalL2)->approved_at<>'')))
+                                                <br><img src="{{ asset('images/approved_64.png')}}" alt="logo">
+                                            @else
+                                                <br><br><br><br><br>
+                                            @endif
+                                        </td>
+                                    @endif
+                                @endforeach
+                            </tr>
+                            <tr>
+                                @foreach ($approval as $role)
+                                    @if (in_array($role->role_name, ['Dept Head', 'Div Head']))
+                                        <td>{{ $role->employee ? $role->employee->fullname : '' }}</td>
+                                    @endif
+                                @endforeach
+                            </tr>
+                            <tr>
+                                @foreach ($approval as $role)
+                                    @if (in_array($role->role_name, ['Dept Head', 'Div Head']))
+                                        <td style="text-align:center;">
+                                            @if ($role->approval_status == 'Approved')
+                                                {{ $role->approved_at ? \Carbon\Carbon::parse($role->approved_at) : 'Date : ' }}
+                                            @elseif (isset($sppds) && $role->layer==1 && optional($sppds->latestApprovalL1)->approved_at<>'')
+                                                {{ $sppds->latestApprovalL1->approved_at }}
+                                            @elseif (isset($sppds) && $role->layer==2 && optional($sppds->latestApprovalL2)->approved_at<>'')
+                                                {{ $sppds->latestApprovalL2->approved_at }}
+                                            @else
+                                                &nbsp;
+                                            @endif
+                                        </td>
+                                    @endif
+                                @endforeach
+                            </tr>
+                            @if (auth()->check() && (auth()->user()->employee && (strtolower(auth()->user()->employee->group_company) == "property")))
+                                @php
+                                    $isApprovedByAdmin = false;
+                                    foreach ($approval as $role) {
+                                        if (isset($role->by_admin) && strtolower($role->by_admin) == "t" && isset($role->admin_id) && !empty($role->admin_id) && isset($role->admin_employee)) {
+                                            $isApprovedByAdmin = true;
+                                            break;
+                                        }
+                                    }
+                                @endphp
+                                @if ($isApprovedByAdmin)
+                                    <tr>
+                                        @foreach ($approval as $role)
+                                            @if (in_array($role->role_name, ['Dept Head', 'Div Head']))
+                                                @if (isset($role->by_admin) && strtolower($role->by_admin) == "t" && isset($role->admin_id) && !empty($role->admin_id) && isset($role->admin_employee))
+                                                    <td>
+                                                        Approved by:
+                                                        <br/>
+                                                        {{ $role->admin_employee->fullname }}
+                                                    </td>
+                                                @else
+                                                    <td>&nbsp;</td>
+                                                @endif
+                                            @endif
+                                        @endforeach
+                                    </tr>
+                                @endif
+                            @endif
+                        </table>
+                    </td>
+                </tr>
+            </table>
+
+            <br>
+
+            <!-- ================= BARIS BAWAH ================= -->
+            <table border="0" style="width: 100%; font-size: 11px;">
+                <tr>
+                    <td style="width: 100%; vertical-align: top;">
+                        <table class="table-approve" style="width: 100%; text-align:center;">
+                            <tr>
+                                @foreach ($approval as $role)
+                                    @if (!in_array($role->role_name, ['Dept Head', 'Div Head']))
+                                        <th>{{ in_array($role->role_name, ['HC GA', 'Dept Head HC GA', 'Dept Head AR & AP']) ? 'Verified by' : 'Approved by' }}</th>
+                                    @endif
+                                @endforeach
+                            </tr>
+                            <tr>
+                                @foreach ($approval as $role)
+                                    @if (!in_array($role->role_name, ['Dept Head', 'Div Head']))
+                                        <td style="width: 20%;">
+                                            @if ($role->role_name == 'Dept Head')
+                                                Approval 1
+                                            @elseif ($role->role_name == 'Div Head')
+                                                Approval 2
+                                            @elseif ($role->role_name == 'Director')
+                                                Approval 3
+                                            @else
+                                                @if ($role->role_name == 'Dept Head HC GA' && $employee_data->group_company == 'Plantations' && ($employee_data->location && $employee_data->location->location_type == 'Kebun'))
+                                                    HCO Region
+                                                @elseif ($role->role_name == 'HC GA' && $employee_data->group_company == 'Plantations' && ($employee_data->location && $employee_data->location->location_type == 'Kebun'))
+                                                    HCO Region
+                                                @elseif ($role->role_name == 'Dept Head AR & AP' && $employee_data->group_company == 'Plantations' && ($employee_data->location && $employee_data->location->location_type == 'Kebun'))
+                                                    KTU
+                                                @else
+                                                    {{ $role->role_name }}
+                                                @endif
+                                            @endif
+                                        </td>
+                                    @endif
+                                @endforeach
+                            </tr>
+                            <tr>
+                                @foreach ($approval as $role)
+                                    @if (!in_array($role->role_name, ['Dept Head', 'Div Head']))
+                                        <td>
+                                            @if ($role->approval_status == 'Approved')
+                                                <br><img src="{{ asset('images/approved_64.png')}}" alt="logo">
+                                            @elseif (isset($sppds) && (($role->layer==1 && optional($sppds->latestApprovalL1)->approved_at<>'') || ($role->layer==2 && optional($sppds->latestApprovalL2)->approved_at<>'')))
+                                                <br><img src="{{ asset('images/approved_64.png')}}" alt="logo">
+                                            @else
+                                                <br><br><br><br><br>
+                                            @endif
+                                        </td>
+                                    @endif
+                                @endforeach
+                            </tr>
+                            <tr>
+                                @foreach ($approval as $role)
+                                    @if (!in_array($role->role_name, ['Dept Head', 'Div Head']))
+                                        <td>{{ $role->employee ? $role->employee->fullname : '' }}</td>
+                                    @endif
+                                @endforeach
+                            </tr>
+                            <tr>
+                                @foreach ($approval as $role)
+                                    @if (!in_array($role->role_name, ['Dept Head', 'Div Head']))
+                                        <td style="text-align:center;">
+                                            @if ($role->approval_status == 'Approved')
+                                                {{ $role->approved_at ? \Carbon\Carbon::parse($role->approved_at) : 'Date : ' }}
+                                            @elseif (isset($sppds) && $role->layer==1 && optional($sppds->latestApprovalL1)->approved_at<>'')
+                                                {{ $sppds->latestApprovalL1->approved_at }}
+                                            @elseif (isset($sppds) && $role->layer==2 && optional($sppds->latestApprovalL2)->approved_at<>'')
+                                                {{ $sppds->latestApprovalL2->approved_at }}
+                                            @else
+                                                &nbsp;
+                                            @endif
+                                        </td>
+                                    @endif
+                                @endforeach
+                            </tr>
+                            @if (auth()->check() && (auth()->user()->employee && (strtolower(auth()->user()->employee->group_company) == "property")))
+                                @php
+                                    $isApprovedByAdmin = false;
+                                    foreach ($approval as $role) {
+                                        if (isset($role->by_admin) && strtolower($role->by_admin) == "t" && isset($role->admin_id) && !empty($role->admin_id) && isset($role->admin_employee)) {
+                                            $isApprovedByAdmin = true;
+                                            break;
+                                        }
+                                    }
+                                @endphp
+                                @if ($isApprovedByAdmin)
+                                    <tr>
+                                        @foreach ($approval as $role)
+                                            @if (!in_array($role->role_name, ['Dept Head', 'Div Head']))
+                                                @if (isset($role->by_admin) && strtolower($role->by_admin) == "t" && isset($role->admin_id) && !empty($role->admin_id) && isset($role->admin_employee))
+                                                    <td>
+                                                        Approved by:
+                                                        <br/>
+                                                        {{ $role->admin_employee->fullname }}
+                                                    </td>
+                                                @else
+                                                    <td>&nbsp;</td>
+                                                @endif
+                                            @endif
+                                        @endforeach
+                                    </tr>
+                                @endif
+                            @endif
+                        </table>
+                    </td>
+                </tr>
+            </table>
+        </div>
+    @else
+        <div style="page-break-after:always;">
+            <table border=0 style="width: 20%; font-size: 11px;">
+                <tr>
+                    <td style="vertical-align: top;">
+                        <table class="table-approve" style="width: 100%; text-align: center; display: inline-table;">
+                            <tr>
+                                <th>Submitted By</th>
+                            </tr>
+                            <tr>
+                                <td>User</td>
+                            </tr>
+                            <tr>
+                                <td><br><br><br><br><br></td>
+                            </tr>
+                            <tr>
+                                <td>{{ $transactions->employee->fullname }}</td>
+                            </tr>
+                            <tr>
+                                <td>{{ $transactions->declaration_at }}</td>
+                            </tr>
+                        </table>
+                    </td>
+
+                </tr>
+            </table>
+            <table border=0 style="width: 100%; font-size: 11px;">
+                <tr>
+                    <td style="width: 100%;">
+                        <table class="table-approve" style="text-align:center;">
+                            <tr>
+                                <th colspan="{{ count($approval) }}">Approval</th>
+                            </tr>
+                            <tr>
+                                @foreach ($approval as $role)
+                                    <td style="width: 20%;">
+                                        @if ($role->role_name == 'Dept Head')
+                                            Approval 1
+                                        @elseif ($role->role_name == 'Div Head')
+                                            Approval 2
+                                        @elseif ($role->role_name == 'Director')
+                                            Approval 3
+                                        @else
+                                        @if ($transactions && $transactions->employee && in_array(strtolower($transactions->employee->group_company), [
+                                            "plantations",
+                                            "kpn plantations"
+                                        ]) && ($transactions->employee->location && in_array(strtolower($transactions->employee->location->location_type), [
+                                            "kebun"
+                                        ])))
+                                                @if ($role->role_name == 'Dept Head HC GA')
+                                                    HCO Region
+                                                @elseif ($role->role_name == 'HC GA')
+                                                    HCO Region
+                                                @elseif ($role->role_name == 'Dept Head AR & AP')
+                                                    KTU
+                                                @else
+                                                    {{ $role->role_name }}
+                                                @endif
                                             @else
                                                 {{ $role->role_name }}
                                             @endif
-                                        @else
-                                            {{ $role->role_name }}
                                         @endif
-                                    @endif
-                                </td>
-                            @endforeach
-                        </tr>
-                        <tr>
-                            @foreach ($approval as $role)
-                                <td>
-                                    @if($role->approval_status =='Approved')
-                                        {{-- <br><img src="{{ public_path('images/approved_64.png')}}" alt="logo"> --}}
-                                        <br><img src="{{ asset('images/approved_64.png')}}" alt="logo">
-                                    @else
-                                        <br><br><br><br><br>
-                                    @endif
-                                </td>
-                            @endforeach
-                        </tr>
-                        <tr>
-                            @foreach ($approval as $role)
-                                <td>{{ $role->employee ? $role->employee->fullname : '' }}</td>
-                            @endforeach
-                        </tr>
-                        <tr>
-                            @foreach ($approval as $role)
-                                <td>
-                                    {{ $role->approved_at ? \Carbon\Carbon::parse($role->approved_at) : 'Date : ' }}
-                                </td>
-                            @endforeach
-                        </tr>
-                    </table>
-                </td>
-            </tr>
-        </table>
-    </div>
+                                    </td>
+                                @endforeach
+                            </tr>
+                            <tr>
+                                @foreach ($approval as $role)
+                                    <td>
+                                        @if($role->approval_status =='Approved')
+                                            {{-- <br><img src="{{ public_path('images/approved_64.png')}}" alt="logo"> --}}
+                                            <br><img src="{{ asset('images/approved_64.png')}}" alt="logo">
+                                        @else
+                                            <br><br><br><br><br>
+                                        @endif
+                                    </td>
+                                @endforeach
+                            </tr>
+                            <tr>
+                                @foreach ($approval as $role)
+                                    <td>{{ $role->employee ? $role->employee->fullname : '' }}</td>
+                                @endforeach
+                            </tr>
+                            <tr>
+                                @foreach ($approval as $role)
+                                    <td>
+                                        {{ $role->approved_at ? \Carbon\Carbon::parse($role->approved_at) : 'Date : ' }}
+                                    </td>
+                                @endforeach
+                            </tr>
+                            @if (auth()->check() && (auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+                                "property"
+                            ])))
+                                @php
+                                    $isApprovedByAdmin = false;
+
+                                    foreach ($approval as $role) {
+                                        if (isset($role->by_admin) && strtolower($role->by_admin) == "t" && isset($role->admin_id) && !empty($role->admin_id) && isset($role->admin_employee)) {
+                                            $isApprovedByAdmin = true;
+                                            break;
+                                        }
+                                    }
+                                @endphp
+                                @if ($isApprovedByAdmin)
+                                    <tr>
+                                        @foreach ($approval as $role)
+                                            @if (isset($role->by_admin) && strtolower($role->by_admin) == "t" && isset($role->admin_id) && !empty($role->admin_id) && isset($role->admin_employee))
+                                                <td>
+                                                    Approved by:
+                                                    <br/>
+                                                    {{ $role->admin_employee->fullname }}
+                                                </td>
+                                            @else
+                                                <td>&nbsp;</td>
+                                            @endif
+                                        @endforeach
+                                    </tr>
+                                @endif
+                            @endif
+                        </table>
+                    </td>
+                </tr>
+            </table>
+        </div>
+    @endif
 
     <div>
-        <h2 style="text-align: center">Cash Advanced Attachment</h2>
+        <h2 style="text-align: center">Cash Advanced Declaration Attachment</h2>
         @if ( $transactions->type_ca == 'dns' )
             @if (isset($detailCA['detail_perdiem']) && count($detailCA['detail_perdiem']) > 0 && !empty($detailCA['detail_perdiem'][0]['company_code']))
                 <table class="table-approve">
@@ -1166,7 +1473,7 @@
             <th colspan="2"><b>Total Attachment :</b></th>
         </tr>
         <tr class="head-row">
-            <td class="label" style="width:70%; text-align:right" >Total Cash Advanced</td>
+            <td class="label" style="width:70%; text-align:right" >Total Cash Advanced Declaration</td>
             <td>
                 <span style="float: left; margin-left:4px">Rp.</span>
                 <span style="float: right;">{{ number_format($transactions->total_ca, 0, ',', '.' )}}</span>
@@ -1208,9 +1515,9 @@
     <footer>
         <script type="text/php">
             if (isset($pdf)) {
-                $x = 360;
+                $x = {{ !empty($transactions->no_declaration) ? 310 : 360 }};
                 $y = 810;
-                $text = "Page {PAGE_NUM} of {PAGE_COUNT} Declaration Cash Advanced No. {{ $transactions->no_ca }}";
+                $text = "Page {PAGE_NUM} of {PAGE_COUNT} Declaration Cash Advanced No. {{ $transactions->no_declaration ?: $transactions->no_ca }}";
                 $font = null;
                 $size = 8;
                 $color = array(0, 0, 0);

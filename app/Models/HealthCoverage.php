@@ -45,13 +45,22 @@ class HealthCoverage extends Model
         'medical_proof',
         'submission_type',
         'deleted_at',
-        'elog_vendor',
-        'elog_medical_type',
         'elog_insert_first_receipt_sync_date',
         'paid_date',
+        'paid_amount',
+        'reason',
         'doc_status',
         'doc_status_previous',
-        'paid_amount'
+        'doc_received_by',
+        'doc_received_at',
+        'is_revise',
+        'revise_info',
+        'employee_covered_amount',
+        'company_covered_amount',
+        'elog_medical_type',
+        'elog_vendor',
+        'billing_type',
+        'plafond_amount_before'
     ];
 
     public function employee()
@@ -62,5 +71,25 @@ class HealthCoverage extends Model
     public function employee_approve()
     {
         return $this->belongsTo(Employee::class, 'approved_by', 'employee_id');
+    }
+
+    public function company()
+    {
+        return $this->belongsTo(Company::class, 'contribution_level_code', 'contribution_level_code');
+    }
+
+    public function employee_verified()
+    {
+        return $this->belongsTo(Employee::class, 'verif_by', 'employee_id');
+    }
+
+    public function employee_approved()
+    {
+        return $this->belongsTo(Employee::class, 'approved_by', 'employee_id');
+    }
+
+    public function employee_received()
+    {
+        return $this->belongsTo(Employee::class, 'doc_received_by', 'employee_id');
     }
 }

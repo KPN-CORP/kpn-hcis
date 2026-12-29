@@ -178,10 +178,10 @@
                                         <option value="" selected disabled>-- Choose Type of Service --</option>
                                         <option value="dalam kota" {{ $n->jns_dinas == 'dalam kota' ? 'selected' : '' }}>
                                             Perjalanan Dinas
-                                            Jarak Dekat (PDJD)</option>
+                                            Jarak Dekat (PDJD) ({{ "< 125 km" }})</option>
                                         <option value="luar kota" {{ $n->jns_dinas == 'luar kota' ? 'selected' : '' }}>
                                             Perjalanan Dinas
-                                            Jarak Jauh (PDJJ)</option>
+                                            Jarak Jauh (PDJJ) (≥ 125 km)</option>
                                     </select>
                                 </div>
                             </div>
@@ -281,16 +281,6 @@
                                     Business Travel Needs <br>
                                 </label>
                                 <div class="row">
-                                    <div class="col-md-2" id="div-ca-dalam-kota" style="display: <?= $showCashAdvanced == 'true' ? 'block' : 'none' ?>;">
-                                        <div class="form-check">
-                                            <input type="hidden" name="ca_dalam" id="caHiddenDalam" value="{{ $showCashAdvanced ? 'Ya' : 'Tidak' }}">
-                                            <input class="form-check-input" type="checkbox"
-                                            id="caCheckboxDalamKota" value="Ya" onchange="updateCAValue()" @checked($showCashAdvanced)>
-                                            <label class="form-check-label" for="caCheckboxDalamKota">
-                                                Cash Advanced
-                                            </label>
-                                        </div>
-                                    </div>
                                     <div class="col-md-2">
                                         <div class="form-check">
                                             <input type="hidden" name="hotel_dalam_kota" value="Tidak">
@@ -302,8 +292,6 @@
                                             </label>
                                         </div>
                                     </div>
-
-
                                     <div class="col-md-2">
                                         <div class="form-check">
                                             <input type="hidden" name="mess_dalam_kota" value="Tidak">
@@ -315,7 +303,6 @@
                                             </label>
                                         </div>
                                     </div>
-
                                     <div class="col-md-2">
                                         <div class="form-check">
                                             <input type="hidden" name="tiket_dalam_kota" value="Tidak">
@@ -327,7 +314,6 @@
                                             </label>
                                         </div>
                                     </div>
-
                                     <div class="col-md-2">
                                         <div class="form-check">
                                             <input type="hidden" name="taksi_dalam_kota" value="Tidak">
@@ -339,16 +325,35 @@
                                             </label>
                                         </div>
                                     </div>
+                                    <div class="col-md-2" id="div-ca-dalam-kota" style="display: <?= $showCashAdvanced == 'true' ? 'block' : 'none' ?>;">
+                                        <div class="form-check">
+                                            <input type="hidden" name="ca_dalam" id="caHiddenDalam" value="{{ $showCashAdvanced ? 'Ya' : 'Tidak' }}">
+                                            <input class="form-check-input" type="checkbox"
+                                            id="caCheckboxDalamKota" value="Ya" onchange="updateCAValue()" @checked($showCashAdvanced)>
+                                            <label class="form-check-label" for="caCheckboxDalamKota">
+                                                Cash Advanced
+                                            </label>
+                                        </div>
+                                    </div>
                                 </div>
                                 <div class="row mt-3">
                                     <div class="col-md-12">
                                         <ul class="nav nav-tabs nav-pills mb-2" id="dalam-kota-pills-tab" role="tablist">
-                                            <li class="nav-item" role="presentation" id="nav-cashAdvanced-dalam-kota"
-                                                style="display: <?= $showCashAdvanced == 'true' ? 'block' : 'none' ?>;">
-                                                <button class="nav-link" id="pills-cashAdvanced-dalam-kota-tab"
-                                                    data-bs-toggle="pill" data-bs-target="#pills-cashAdvanced-dalam-kota"
-                                                    type="button" role="tab"
-                                                    aria-controls="pills-cashAdvanced-dalam-kota" aria-selected="false">{{$allowance}}</button>
+                                            <!-- Hotel Tab -->
+                                            <li class="nav-item" role="presentation" id="nav-hotel-dalam-kota"
+                                                style="display: <?= $n->jns_dinas === 'dalam kota' && $n->hotel == 'Ya' ? 'block' : 'none' ?>;">
+                                                <button class="nav-link" id="pills-hotel-dalam-kota-tab"
+                                                    data-bs-toggle="pill" data-bs-target="#pills-hotel-dalam-kota"
+                                                    type="button" role="tab" aria-controls="pills-hotel-dalam-kota"
+                                                    aria-selected="false">Hotel</button>
+                                            </li>
+                                            <!-- Mess Tab -->
+                                            <li class="nav-item" role="presentation" id="nav-mess-dalam-kota"
+                                                style="display: <?= $n->jns_dinas === 'dalam kota' && $n->mess == 'Ya' ? 'block' : 'none' ?>;">
+                                                <button class="nav-link" id="pills-mess-dalam-kota-tab"
+                                                    data-bs-toggle="pill" data-bs-target="#pills-mess-dalam-kota"
+                                                    type="button" role="tab" aria-controls="pills-mess-dalam-kota"
+                                                    aria-selected="false">Mess</button>
                                             </li>
                                             <!-- Ticket Tab -->
                                             <li class="nav-item" role="presentation" id="nav-ticket-dalam-kota"
@@ -358,25 +363,6 @@
                                                     type="button" role="tab" aria-controls="pills-ticket-dalam-kota"
                                                     aria-selected="false">Ticket</button>
                                             </li>
-
-                                            <!-- Mess Tab -->
-                                            <li class="nav-item" role="presentation" id="nav-mess-dalam-kota"
-                                                style="display: <?= $n->jns_dinas === 'dalam kota' && $n->mess == 'Ya' ? 'block' : 'none' ?>;">
-                                                <button class="nav-link" id="pills-mess-dalam-kota-tab"
-                                                    data-bs-toggle="pill" data-bs-target="#pills-mess-dalam-kota"
-                                                    type="button" role="tab" aria-controls="pills-mess-dalam-kota"
-                                                    aria-selected="false">Mess</button>
-                                            </li>
-
-                                            <!-- Hotel Tab -->
-                                            <li class="nav-item" role="presentation" id="nav-hotel-dalam-kota"
-                                                style="display: <?= $n->jns_dinas === 'dalam kota' && $n->hotel == 'Ya' ? 'block' : 'none' ?>;">
-                                                <button class="nav-link" id="pills-hotel-dalam-kota-tab"
-                                                    data-bs-toggle="pill" data-bs-target="#pills-hotel-dalam-kota"
-                                                    type="button" role="tab" aria-controls="pills-hotel-dalam-kota"
-                                                    aria-selected="false">Hotel</button>
-                                            </li>
-
                                             <!-- Taxi Tab -->
                                             <li class="nav-item" role="presentation" id="nav-taksi-dalam-kota"
                                                 style="display: <?= $n->jns_dinas === 'dalam kota' && $n->taksi == 'Ya' ? 'block' : 'none' ?>;">
@@ -385,14 +371,29 @@
                                                     type="button" role="tab" aria-controls="pills-taksi-dalam-kota"
                                                     aria-selected="false">Taxi/Grab</button>
                                             </li>
+
+                                            <li class="nav-item" role="presentation" id="nav-cashAdvanced-dalam-kota"
+                                                style="display: <?= $showCashAdvanced == 'true' ? 'block' : 'none' ?>;">
+                                                <button class="nav-link" id="pills-cashAdvanced-dalam-kota-tab"
+                                                    data-bs-toggle="pill" data-bs-target="#pills-cashAdvanced-dalam-kota"
+                                                    type="button" role="tab"
+                                                    aria-controls="pills-cashAdvanced-dalam-kota" aria-selected="false">{{$allowance}}</button>
+                                            </li>
                                         </ul>
 
 
                                         <div id="dalam-kota-pills-tabContent" class="tab-content">
-                                            <div class="tab-pane fade" id="pills-cashAdvanced-dalam-kota" role="tabpanel"
-                                                aria-labelledby="pills-cashAdvanced-dalam-kota-tab">
-                                                {{-- Perdiem content --}}
-                                                @include('hcis.reimbursements.businessTrip.form.cashadvancedForm.caPerdiem')
+                                            <!-- Hotel Content -->
+                                            <div class="tab-pane fade" id="pills-hotel-dalam-kota" role="tabpanel"
+                                                aria-labelledby="pills-hotel-dalam-kota-tab">
+                                                {{-- Hotel content --}}
+                                                @include('hcis.reimbursements.businessTrip.editForm.dalam-kota.editHotelDalamKota')
+                                            </div>
+                                            <!-- Mess Content -->
+                                            <div class="tab-pane fade" id="pills-mess-dalam-kota" role="tabpanel"
+                                                aria-labelledby="pills-mess-dalam-kota-tab">
+                                                {{-- mess content --}}
+                                                @include('hcis.reimbursements.businessTrip.editForm.dalam-kota.editMessDalamKota')
                                             </div>
                                             <!-- Ticket Content -->
                                             <div class="tab-pane fade" id="pills-ticket-dalam-kota" role="tabpanel"
@@ -400,26 +401,17 @@
                                                 {{-- Ticket content --}}
                                                 @include('hcis.reimbursements.businessTrip.editForm.dalam-kota.editTicketDalamKota')
                                             </div>
-
-                                            <!-- Mess Content -->
-                                            <div class="tab-pane fade" id="pills-mess-dalam-kota" role="tabpanel"
-                                                aria-labelledby="pills-mess-dalam-kota-tab">
-                                                {{-- mess content --}}
-                                                @include('hcis.reimbursements.businessTrip.editForm.dalam-kota.editMessDalamKota')
-                                            </div>
-
-                                            <!-- Hotel Content -->
-                                            <div class="tab-pane fade" id="pills-hotel-dalam-kota" role="tabpanel"
-                                                aria-labelledby="pills-hotel-dalam-kota-tab">
-                                                {{-- Hotel content --}}
-                                                @include('hcis.reimbursements.businessTrip.editForm.dalam-kota.editHotelDalamKota')
-                                            </div>
-
                                             <!-- Taxi Content -->
                                             <div class="tab-pane fade" id="pills-taksi-dalam-kota" role="tabpanel"
                                                 aria-labelledby="pills-taksi-dalam-kota-tab">
                                                 {{-- Taxi content --}}
                                                 @include('hcis.reimbursements.businessTrip.editForm.dalam-kota.editTaxiDalamKota')
+                                            </div>
+
+                                            <div class="tab-pane fade" id="pills-cashAdvanced-dalam-kota" role="tabpanel"
+                                                aria-labelledby="pills-cashAdvanced-dalam-kota-tab">
+                                                {{-- Perdiem content --}}
+                                                @include('hcis.reimbursements.businessTrip.form.cashadvancedForm.caPerdiem')
                                             </div>
                                         </div>
 
@@ -437,6 +429,50 @@
                                             @endif
                                         </label>
                                         <div class="row">
+                                            <div class="col-md-2">
+                                                <div class="form-check">
+                                                    <input type="hidden" name="hotel" value="Tidak">
+                                                    <input class="form-check-input" type="checkbox" id="hotelCheckbox"
+                                                        name="hotel" value="Ya"
+                                                        <?= $n->jns_dinas === 'luar kota' && $n->hotel == 'Ya' ? 'checked' : '' ?>>
+                                                    <label class="form-check-label" for="hotelCheckbox">
+                                                        Hotel
+                                                    </label>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-2">
+                                                <div class="form-check">
+                                                    <input type="hidden" name="mess" value="Tidak">
+                                                    <input class="form-check-input" type="checkbox" id="messCheckbox"
+                                                        name="mess" value="Ya"
+                                                        <?= $n->jns_dinas === 'luar kota' && $n->mess == 'Ya' ? 'checked' : '' ?>>
+                                                    <label class="form-check-label" for="messCheckbox">
+                                                        Mess
+                                                    </label>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-2">
+                                                <div class="form-check">
+                                                    <input type="hidden" name="tiket" value="Tidak">
+                                                    <input class="form-check-input" type="checkbox" id="ticketCheckbox"
+                                                        name="tiket" value="Ya"
+                                                        <?= $n->jns_dinas === 'luar kota' && $n->tiket == 'Ya' ? 'checked' : '' ?>>
+                                                    <label class="form-check-label" for="ticketCheckbox">
+                                                        Ticket
+                                                    </label>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-2">
+                                                <div class="form-check">
+                                                    <input type="hidden" name="taksi" value="Tidak">
+                                                    <input class="form-check-input" type="checkbox" id="taksiCheckbox"
+                                                        name="taksi" value="Ya"
+                                                        <?= $n->jns_dinas === 'luar kota' && $n->taksi == 'Ya' ? 'checked' : '' ?>>
+                                                    <label class="form-check-label" for="taksiCheckbox">
+                                                        Taxi/Grab
+                                                    </label>
+                                                </div>
+                                            </div>
                                             <div class="col-md-2">
                                                 <div class="form-check">
                                                     <input type="hidden" name="ca" id="caHidden"
@@ -461,59 +497,39 @@
                                                         Entertain</label>
                                                 </div>
                                             </div>
-
-                                            <div class="col-md-2">
-                                                <div class="form-check">
-                                                    <input type="hidden" name="hotel" value="Tidak">
-                                                    <input class="form-check-input" type="checkbox" id="hotelCheckbox"
-                                                        name="hotel" value="Ya"
-                                                        <?= $n->jns_dinas === 'luar kota' && $n->hotel == 'Ya' ? 'checked' : '' ?>>
-                                                    <label class="form-check-label" for="hotelCheckbox">
-                                                        Hotel
-                                                    </label>
-                                                </div>
-                                            </div>
-
-                                            <div class="col-md-2">
-                                                <div class="form-check">
-                                                    <input type="hidden" name="mess" value="Tidak">
-                                                    <input class="form-check-input" type="checkbox" id="messCheckbox"
-                                                        name="mess" value="Ya"
-                                                        <?= $n->jns_dinas === 'luar kota' && $n->mess == 'Ya' ? 'checked' : '' ?>>
-                                                    <label class="form-check-label" for="messCheckbox">
-                                                        Mess
-                                                    </label>
-                                                </div>
-                                            </div>
-
-                                            <div class="col-md-2">
-                                                <div class="form-check">
-                                                    <input type="hidden" name="tiket" value="Tidak">
-                                                    <input class="form-check-input" type="checkbox" id="ticketCheckbox"
-                                                        name="tiket" value="Ya"
-                                                        <?= $n->jns_dinas === 'luar kota' && $n->tiket == 'Ya' ? 'checked' : '' ?>>
-                                                    <label class="form-check-label" for="ticketCheckbox">
-                                                        Ticket
-                                                    </label>
-                                                </div>
-                                            </div>
-
-                                            <div class="col-md-2">
-                                                <div class="form-check">
-                                                    <input type="hidden" name="taksi" value="Tidak">
-                                                    <input class="form-check-input" type="checkbox" id="taksiCheckbox"
-                                                        name="taksi" value="Ya"
-                                                        <?= $n->jns_dinas === 'luar kota' && $n->taksi == 'Ya' ? 'checked' : '' ?>>
-                                                    <label class="form-check-label" for="taksiCheckbox">
-                                                        Taxi/Grab
-                                                    </label>
-                                                </div>
-                                            </div>
                                         </div>
 
                                         <div class="row mt-3">
                                             <div class="col-md-12">
                                                 <ul class="nav nav-tabs nav-pills mb-2" id="pills-tab" role="tablist">
+                                                    <li class="nav-item" role="presentation" id="nav-hotel"
+                                                        style="display: <?= $n->jns_dinas === 'luar kota' && $n->hotel == 'Ya' ? 'block' : 'none' ?>;">
+                                                        <button class="nav-link" id="pills-hotel-tab"
+                                                            data-bs-toggle="pill" data-bs-target="#pills-hotel"
+                                                            type="button" role="tab" aria-controls="pills-hotel"
+                                                            aria-selected="false">Hotel</button>
+                                                    </li>
+                                                    <li class="nav-item" role="presentation" id="nav-mess"
+                                                        style="display: <?= $n->jns_dinas === 'luar kota' && $n->mess == 'Ya' ? 'block' : 'none' ?>;">
+                                                        <button class="nav-link" id="pills-mess-tab"
+                                                            data-bs-toggle="pill" data-bs-target="#pills-mess"
+                                                            type="button" role="tab" aria-controls="pills-mess"
+                                                            aria-selected="false">Mess</button>
+                                                    </li>
+                                                    <li class="nav-item" role="presentation" id="nav-ticket"
+                                                        style="display: <?= $n->jns_dinas === 'luar kota' && $n->tiket == 'Ya' ? 'block' : 'none' ?>;">
+                                                        <button class="nav-link" id="pills-ticket-tab"
+                                                            data-bs-toggle="pill" data-bs-target="#pills-ticket"
+                                                            type="button" role="tab" aria-controls="pills-ticket"
+                                                            aria-selected="false">Ticket</button>
+                                                    </li>
+                                                    <li class="nav-item" role="presentation" id="nav-taksi"
+                                                        style="display: <?= $n->jns_dinas === 'luar kota' && $n->taksi == 'Ya' ? 'block' : 'none' ?>;">
+                                                        <button class="nav-link" id="pills-taksi-tab"
+                                                            data-bs-toggle="pill" data-bs-target="#pills-taksi"
+                                                            type="button" role="tab" aria-controls="pills-taksi"
+                                                            aria-selected="false">Taxi</button>
+                                                    </li>
                                                     <li class="nav-item" role="presentation" id="nav-cashAdvanced"
                                                         style="display: <?= $showCashAdvanced == 'true' ? 'block' : 'none' ?>;">
                                                         <button class="nav-link" id="pills-cashAdvanced-tab"
@@ -531,37 +547,29 @@
                                                             role="tab" aria-controls="pills-cashAdvancedEntertain"
                                                             aria-selected="false">CA Entertain</button>
                                                     </li>
-                                                    <li class="nav-item" role="presentation" id="nav-ticket"
-                                                        style="display: <?= $n->jns_dinas === 'luar kota' && $n->tiket == 'Ya' ? 'block' : 'none' ?>;">
-                                                        <button class="nav-link" id="pills-ticket-tab"
-                                                            data-bs-toggle="pill" data-bs-target="#pills-ticket"
-                                                            type="button" role="tab" aria-controls="pills-ticket"
-                                                            aria-selected="false">Ticket</button>
-                                                    </li>
-                                                    <li class="nav-item" role="presentation" id="nav-mess"
-                                                        style="display: <?= $n->jns_dinas === 'luar kota' && $n->mess == 'Ya' ? 'block' : 'none' ?>;">
-                                                        <button class="nav-link" id="pills-mess-tab"
-                                                            data-bs-toggle="pill" data-bs-target="#pills-mess"
-                                                            type="button" role="tab" aria-controls="pills-mess"
-                                                            aria-selected="false">Mess</button>
-                                                    </li>
-                                                    <li class="nav-item" role="presentation" id="nav-hotel"
-                                                        style="display: <?= $n->jns_dinas === 'luar kota' && $n->hotel == 'Ya' ? 'block' : 'none' ?>;">
-                                                        <button class="nav-link" id="pills-hotel-tab"
-                                                            data-bs-toggle="pill" data-bs-target="#pills-hotel"
-                                                            type="button" role="tab" aria-controls="pills-hotel"
-                                                            aria-selected="false">Hotel</button>
-                                                    </li>
-                                                    <li class="nav-item" role="presentation" id="nav-taksi"
-                                                        style="display: <?= $n->jns_dinas === 'luar kota' && $n->taksi == 'Ya' ? 'block' : 'none' ?>;">
-                                                        <button class="nav-link" id="pills-taksi-tab"
-                                                            data-bs-toggle="pill" data-bs-target="#pills-taksi"
-                                                            type="button" role="tab" aria-controls="pills-taksi"
-                                                            aria-selected="false">Taxi</button>
-                                                    </li>
                                                 </ul>
 
                                                 <div class="tab-content" id="pills-tabContent">
+                                                    <div class="tab-pane fade" id="pills-hotel" role="tabpanel"
+                                                        aria-labelledby="pills-hotel-tab">
+                                                        {{-- Hotel content --}}
+                                                        @include('hcis.reimbursements.businessTrip.editForm.editHotel')
+                                                    </div>
+                                                    <div class="tab-pane fade" id="pills-mess" role="tabpanel"
+                                                        aria-labelledby="pills-mess-tab">
+                                                        {{-- Mess content --}}
+                                                        @include('hcis.reimbursements.businessTrip.editForm.editMess')
+                                                    </div>
+                                                    <div class="tab-pane fade" id="pills-ticket" role="tabpanel"
+                                                        aria-labelledby="pills-ticket-tab">
+                                                        {{-- Ticket content --}}
+                                                        @include('hcis.reimbursements.businessTrip.editForm.editTicket')
+                                                    </div>
+                                                    <div class="tab-pane fade" id="pills-taksi" role="tabpanel"
+                                                        aria-labelledby="pills-taksi-tab">
+                                                        {{-- Taxi content --}}
+                                                        @include('hcis.reimbursements.businessTrip.editForm.editTaxi')
+                                                    </div>
                                                     <div class="tab-pane fade" id="pills-cashAdvanced" role="tabpanel"
                                                         aria-labelledby="pills-cashAdvanced-tab">
                                                         {{-- Cash Advanced content --}}
@@ -571,26 +579,6 @@
                                                         role="tabpanel" aria-labelledby="pills-cashAdvancedEntertain-tab">
                                                         {{-- Cash Advanced content --}}
                                                         @include('hcis.reimbursements.businessTrip.form.btEnt')
-                                                    </div>
-                                                    <div class="tab-pane fade" id="pills-ticket" role="tabpanel"
-                                                        aria-labelledby="pills-ticket-tab">
-                                                        {{-- Ticket content --}}
-                                                        @include('hcis.reimbursements.businessTrip.editForm.editTicket')
-                                                    </div>
-                                                    <div class="tab-pane fade" id="pills-mess" role="tabpanel"
-                                                        aria-labelledby="pills-mess-tab">
-                                                        {{-- Mess content --}}
-                                                        @include('hcis.reimbursements.businessTrip.editForm.editMess')
-                                                    </div>
-                                                    <div class="tab-pane fade" id="pills-hotel" role="tabpanel"
-                                                        aria-labelledby="pills-hotel-tab">
-                                                        {{-- Hotel content --}}
-                                                        @include('hcis.reimbursements.businessTrip.editForm.editHotel')
-                                                    </div>
-                                                    <div class="tab-pane fade" id="pills-taksi" role="tabpanel"
-                                                        aria-labelledby="pills-taksi-tab">
-                                                        {{-- Taxi content --}}
-                                                        @include('hcis.reimbursements.businessTrip.editForm.editTaxi')
                                                     </div>
                                                 </div>
                                             </div>
@@ -621,6 +609,7 @@
     @include('js.hcis.common.businessTrip')
     @include('js.hcis.common.perdiem')
     @include('js.hcis.common.req')
+    @include('js.hcis.common.transportHub')
     @include('js.hcis.editBusinessTrip')
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://stackpath.bootstrapcdn.com/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
@@ -853,8 +842,7 @@
                     if (caCheckbox && totalBtPerdiem == 0 && totalBtPenginapan == 0 &&
                         totalBtTransport == 0 && totalBtLainnya == 0) {
 
-                        if ((group_company == 'KPN Plantations' || group_company ==
-                                'Plantations') && jobLevelNumber < 8) {
+                        if ((group_company == 'KPN Plantations' || group_company == 'Plantations') && jobLevelNumber < 8) {
                             // ✅ Case 1: Low-level Plantation users (Exclude Meals)
                             Swal.fire({
                                 title: "Warning!",
@@ -864,8 +852,7 @@
                                 confirmButtonText: "OK",
                             });
                             return;
-                        } else if ((group_company == 'KPN Plantations' || group_company ==
-                                'Plantations') && jobLevelNumber >= 8 && totalBtMeals == 0) {
+                        } else if ((group_company == 'KPN Plantations' || group_company == 'Plantations') && jobLevelNumber >= 8 && totalBtMeals == 0) {
                             // ✅ Case 2: High-level Plantation users (Include Meals)
                             Swal.fire({
                                 title: "Warning!",
@@ -875,8 +862,7 @@
                                 confirmButtonText: "OK",
                             });
                             return;
-                        } else if (group_company !== 'KPN Plantations' && group_company !==
-                            'Plantations' && totalBtMeals == 0) {
+                        } else if (group_company !== 'KPN Plantations' && group_company !== 'Plantations' && totalBtMeals == 0) {
                             // ✅ Case 3: Non-Plantation Users (Include Meals)
                             Swal.fire({
                                 title: "Warning!",
@@ -1080,8 +1066,7 @@
                     if (caCheckbox && totalBtPerdiem == 0 && totalBtPenginapan == 0 &&
                         totalBtTransport == 0 && totalBtLainnya == 0) {
 
-                        if ((group_company == 'KPN Plantations' || group_company ==
-                                'Plantations') && jobLevelNumber < 8) {
+                        if ((group_company == 'KPN Plantations' || group_company == 'Plantations') && jobLevelNumber < 8) {
                             // ✅ Case 1: Low-level Plantation users (Exclude Meals)
                             Swal.fire({
                                 title: "Warning!",
@@ -1091,8 +1076,7 @@
                                 confirmButtonText: "OK",
                             });
                             return;
-                        } else if ((group_company == 'KPN Plantations' || group_company ==
-                                'Plantations') && jobLevelNumber >= 8 && totalBtMeals == 0) {
+                        } else if ((group_company == 'KPN Plantations' || group_company == 'Plantations') && jobLevelNumber >= 8 && totalBtMeals == 0) {
                             // ✅ Case 2: High-level Plantation users (Include Meals)
                             Swal.fire({
                                 title: "Warning!",
@@ -1102,8 +1086,7 @@
                                 confirmButtonText: "OK",
                             });
                             return;
-                        } else if (group_company !== 'KPN Plantations' && group_company !==
-                            'Plantations' && totalBtMeals == 0) {
+                        } else if (group_company !== 'KPN Plantations' && group_company !== 'Plantations' && totalBtMeals == 0) {
                             // ✅ Case 3: Non-Plantation Users (Include Meals)
                             Swal.fire({
                                 title: "Warning!",
@@ -1338,4 +1321,136 @@
         // Run the function on page load
         window.addEventListener('load', updateDeclarationEstimate);
     </script>
+
+    @if (auth()->check() && (auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+        "downstream"
+    ])))
+        <script>
+            $(document).ready(function () {
+                if ($('#dari_tkt').length && $.fn.select2) {
+                    $('#dari_tkt').select2({
+                        width: '100%',
+                        theme: 'bootstrap-5',
+                        matcher: function (params, data) {
+                            if ($.trim(params.term) === '') {
+                                return data;
+                            }
+                            if (data.text === 'Others') {
+                                return data;
+                            }
+                            if (data.text.toLowerCase().indexOf(params.term.toLowerCase()) > -1) {
+                                return data;
+                            }
+                            return null;
+                        }
+                    });
+                }
+
+                if ($('#ke_tkt').length && $.fn.select2) {
+                    $('#ke_tkt').select2({
+                        width: '100%',
+                        theme: 'bootstrap-5',
+                        matcher: function (params, data) {
+                            if ($.trim(params.term) === '') {
+                                return data;
+                            }
+                            if (data.text === 'Others') {
+                                return data;
+                            }
+                            if (data.text.toLowerCase().indexOf(params.term.toLowerCase()) > -1) {
+                                return data;
+                            }
+                            return null;
+                        }
+                    });
+                }
+
+                if ($('#dari_tkt_dalam_kota').length && $.fn.select2) {
+                    $('#dari_tkt_dalam_kota').select2({
+                        width: '100%',
+                        theme: 'bootstrap-5',
+                        matcher: function (params, data) {
+                            if ($.trim(params.term) === '') {
+                                return data;
+                            }
+                            if (data.text === 'Others') {
+                                return data;
+                            }
+                            if (data.text.toLowerCase().indexOf(params.term.toLowerCase()) > -1) {
+                                return data;
+                            }
+                            return null;
+                        }
+                    });
+                }
+
+                if ($('#ke_tkt_dalam_kota').length && $.fn.select2) {
+                    $('#ke_tkt_dalam_kota').select2({
+                        width: '100%',
+                        theme: 'bootstrap-5',
+                        matcher: function (params, data) {
+                            if ($.trim(params.term) === '') {
+                                return data;
+                            }
+                            if (data.text === 'Others') {
+                                return data;
+                            }
+                            if (data.text.toLowerCase().indexOf(params.term.toLowerCase()) > -1) {
+                                return data;
+                            }
+                            return null;
+                        }
+                    });
+                }
+            });
+
+            function DariTiketToggleOthers() {
+                var selectElem = document.getElementById("dari_tkt");
+                var othersSelectElem = document.getElementById("others_dari_tkt");
+
+                if (selectElem.value === "Others") {
+                    othersSelectElem.style.display = "block";
+                } else {
+                    othersSelectElem.style.display = "none";
+                    othersSelectElem.value = "";
+                }
+            }
+
+            function KeTiketToggleOthers() {
+                var selectElem = document.getElementById("ke_tkt");
+                var othersSelectElem = document.getElementById("others_ke_tkt");
+
+                if (selectElem.value === "Others") {
+                    othersSelectElem.style.display = "block";
+                } else {
+                    othersSelectElem.style.display = "none";
+                    othersSelectElem.value = "";
+                }
+            }
+
+            function DariTiketDalamKotaToggleOthers() {
+                var selectElem = document.getElementById("dari_tkt_dalam_kota");
+                var othersSelectElem = document.getElementById("others_dari_tkt_dalam_kota");
+
+                if (selectElem.value === "Others") {
+                    othersSelectElem.style.display = "block";
+                } else {
+                    othersSelectElem.style.display = "none";
+                    othersSelectElem.value = "";
+                }
+            }
+
+            function KeTiketDalamKotaToggleOthers() {
+                var selectElem = document.getElementById("ke_tkt_dalam_kota");
+                var othersSelectElem = document.getElementById("others_ke_tkt_dalam_kota");
+
+                if (selectElem.value === "Others") {
+                    othersSelectElem.style.display = "block";
+                } else {
+                    othersSelectElem.style.display = "none";
+                    othersSelectElem.value = "";
+                }
+            }
+        </script>
+    @endif
 @endsection

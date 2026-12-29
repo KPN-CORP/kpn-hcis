@@ -103,6 +103,13 @@
                             <div id="dynamicForms" class="row"></div>
                             <div id="bpjsCoverContainer" class="row"></div>
 
+                            @if (auth()->check() && (auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+                                "downstream"
+                            ])))
+                                <div id="employeeCoveredAmount" class="row"></div>
+                                <div id="companyCoveredAmount" class="row"></div>
+                            @endif
+
                             <div class="row mb-2">
                                 <div class="col-md-12 mt-2">
                                     <label for="" class="form-label">Admin Notes</label>
@@ -128,7 +135,7 @@
                                             <!-- Preview untuk file lama -->
                                             <div id="existing-files-label" style="margin-bottom: 10px; font-weight: bold;">
                                                 @if ($medic->medical_proof)
-                                                    
+
                                                     Attachment:
                                                 @endif
                                             </div>
@@ -136,14 +143,14 @@
                                                 @if ($medic->medical_proof)
                                                     @php
                                                         $medicalProof = $medic->medical_proof;
-                                                    
+
                                                         // Jika null, inisialisasi sebagai array kosong
                                                         if (is_null($medicalProof)) {
                                                             $existingFiles = [];
                                                         } else {
                                                             // Coba decode JSON
                                                             $decoded = json_decode($medicalProof, true);
-                                                    
+
                                                             if (json_last_error() === JSON_ERROR_NONE) {
                                                                 // Jika decoding berhasil, gunakan hasilnya
                                                                 $existingFiles = $decoded;
@@ -152,11 +159,11 @@
                                                                 $existingFiles = [$medicalProof];
                                                             }
                                                         }
-                                                    
+
                                                         // Debug hasil akhir
                                                     @endphp
-        
-                                                    
+
+
                                                     @foreach ($existingFiles as $file)
                                                         @php $extension = pathinfo($file, PATHINFO_EXTENSION); @endphp
                                                         <div class="file-preview" data-file="{{ $file }}" style="position: relative; display: inline-block; margin: 10px;">
@@ -186,8 +193,61 @@
                             </div>
                             <input type="hidden" name="status" value="Pending" id="status">
 
+                            @if (auth()->check() && (auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+                                "downstream",
+                                "property",
+                                "plantations",
+                                "kpn plantations"
+                            ])))
+                                <br/>
+                                <br/>
+
+                                @php
+                                    $isChecked = False;
+
+                                    if (!empty($medic->doc_status)) {
+                                        $isChecked = match ($medic->doc_status) {
+                                            'Pending' => False,
+                                            'Document Pending' => False,
+                                            'Revise' => False,
+                                            'Rejected' => False,
+                                            'Draft' => False,
+                                            default => True,
+                                        };
+                                    }
+                                @endphp
+
+                                <input class="form-check-input"
+                                    type="checkbox"
+                                    id="document_received_toggle"
+                                    value="Document Received" {{ $isChecked ? 'checked' : ''}}>
+
+                                <label class="form-check-label" for="document_received_toggle">
+                                    <span id="documentReceivedText">Document Received</span>
+                                    <span id="documentReceivedAtText">
+                                        @if (!empty($medic->doc_received_at))
+                                            ({{ $medic->doc_received_at }})
+                                        @endif
+                                    </span>
+                                    <span id="documentReceivedLoading"
+                                            class="spinner-border spinner-border-sm ms-2 d-none"
+                                            role="status"></span>
+                                </label>
+                            @endif
+
                             <div class="d-flex justify-content-end mt-4">
-                                <button type="submit" class="btn btn-primary rounded-pill submit-button"
+                                @if (auth()->check() && (auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+                                    "downstream",
+                                    "property",
+                                    "plantations",
+                                    "kpn plantations"
+                                ])))
+                                    <button id="revise-button" type="button" class="btn btn-warning rounded-pill revise-button" style="margin-right: 10px"
+                                        name="action_submit" value="Revise" data-bs-toggle="modal" data-bs-target="#reviseReasonModal">Revise</button>
+                                    <button id="reject-button" type="button" class="btn btn-outline-danger rounded-pill reject-button" style="margin-right: 10px"
+                                        name="action_submit" value="Rejected" data-bs-toggle="modal" data-bs-target="#rejectReasonModal">Reject</button>
+                                @endif
+                                <button id="submit-button" type="submit" class="btn btn-primary rounded-pill submit-button"
                                     name="action_submit" value="Pending" id="submit-btn">Submit</button>
                             </div>
                         </form>
@@ -197,7 +257,171 @@
         </div>
     </div>
 
+    <!-- Revise Reason Modal -->
+    @if (auth()->check() && (auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+        "downstream",
+        "property",
+        "plantations",
+        "kpn plantations"
+    ])))
+        <div class="modal fade" id="reviseReasonModal" tabindex="-1" aria-labelledby="reviseReasonModalLabel"
+            aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow">
+                    <div class="modal-header bg-light border-bottom-0">
+                        <h5 class="modal-title" id="reviseReasonModalLabel" style="color: #333; font-weight: 600;">Revise
+                            Reason</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <form id="reviseReasonForm" method="POST"
+                            action="/medical/admin/form-update/update/revise/{{ $medic->usage_id }}">
+                            @csrf
+                            @method('PUT')
+                            <input type="hidden" name="status_approval" value="Revise">
+
+                            <div class="mb-3">
+                                <label for="revise_info" class="form-label" style="color: #555; font-weight: 500;">Please
+                                    provide a reason for revise:</label>
+                                <textarea class="form-control border-2" name="revise_info" id="revise_info" rows="4" required
+                                    style="resize: vertical; min-height: 100px;"></textarea>
+                            </div>
+
+                            <div class="d-flex justify-content-end mt-4">
+                                <button type="button" class="btn btn-outline-primary rounded-pill me-2"
+                                    data-bs-dismiss="modal" style="min-width: 100px;">Cancel</button>
+                                <button type="submit" class="btn btn-primary rounded-pill"
+                                    style="min-width: 100px;">Submit</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    <!-- Rejection Reason Modal -->
+    @if (auth()->check() && (auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+        "downstream",
+        "property",
+        "plantations",
+        "kpn plantations"
+    ])))
+        <div class="modal fade" id="rejectReasonModal" tabindex="-1" aria-labelledby="rejectReasonModalLabel"
+            aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow">
+                    <div class="modal-header bg-light border-bottom-0">
+                        <h5 class="modal-title" id="rejectReasonModalLabel" style="color: #333; font-weight: 600;">Rejection
+                            Reason</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <form id="rejectReasonForm" method="POST"
+                            action="/medical/admin/form-update/update/reject/{{ $medic->usage_id }}">
+                            @csrf
+                            @method('PUT')
+                            <input type="hidden" name="status_approval" value="Rejected">
+
+                            <div class="mb-3">
+                                <label for="reject_info" class="form-label" style="color: #555; font-weight: 500;">Please
+                                    provide a reason for rejection:</label>
+                                <textarea class="form-control border-2" name="reject_info" id="reject_info" rows="4" required
+                                    style="resize: vertical; min-height: 100px;"></textarea>
+                            </div>
+
+                            <div class="d-flex justify-content-end mt-4">
+                                <button type="button" class="btn btn-outline-primary rounded-pill me-2"
+                                    data-bs-dismiss="modal" style="min-width: 100px;">Cancel</button>
+                                <button type="submit" class="btn btn-primary rounded-pill"
+                                    style="min-width: 100px;">Submit</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
     {{-- <script src="{{ asset('/js/medical/medical-edit.js') }}"></script> --}}
+    @if (auth()->check() && (auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+        "downstream"
+    ])))
+        <script>
+            function generateEmployeeCoveredAmountForms(selectedTypes, selectedYear) {
+                var containerElem = $("#employeeCoveredAmount");
+
+                containerElem.empty();
+
+                if (selectedTypes && selectedTypes.length > 0) {
+                    selectedTypes.forEach(function (type) {
+                        var coveredAmount = 0;
+                        var balance = typeToBalanceMap[type]?.[selectedYear] || 0;
+                        var claimValue = balanceMapping[type] || 0;
+
+                        if (claimValue > balance) {
+                            coveredAmount = claimValue - balance;
+                        }
+
+                        var formGroupElem = `
+                            <div class="col-md-3 mb-3">
+                                <label for="employee_covered_amount_${type}" class="form-label">${type} Employee Covered Amount</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">Rp</span>
+                                    <input type="text" class="form-control currency-input employee-covered-amount" id="employee_covered_amount_${type}" name="employee_covered_amount[${type}]" placeholder="0" value="${formatCurrency(coveredAmount)}" required>
+                                </div>
+                            </div>
+                        `;
+
+                        containerElem.append(formGroupElem);
+                    });
+                }
+            }
+
+            function generateCompanyCoveredAmountForms(selectedTypes, selectedYear) {
+                var containerElem = $("#companyCoveredAmount");
+
+                containerElem.empty();
+
+                if (selectedTypes && selectedTypes.length > 0) {
+                    selectedTypes.forEach(function (type) {
+                        var coveredAmount = 0;
+                        var balance = typeToBalanceMap[type]?.[selectedYear] || 0;
+                        var claimValue = balanceMapping[type] || 0;
+
+                        if (claimValue > balance) {
+                            coveredAmount = claimValue - (claimValue - balance);
+                        } else {
+                            coveredAmount = claimValue;
+                        }
+
+                        var formGroupElem = `
+                            <div class="col-md-3 mb-3">
+                                <label for="company_covered_amount_${type}" class="form-label">${type} Company Covered Amount</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">Rp</span>
+                                    <input type="text" class="form-control currency-input company-covered-amount" id="company_covered_amount_${type}" name="company_covered_amount[${type}]" placeholder="0" value="${formatCurrency(coveredAmount)}" required>
+                                </div>
+                            </div>
+                        `;
+
+                        containerElem.append(formGroupElem);
+                    });
+                }
+            }
+        </script>
+    @else
+        <script>
+            function generateEmployeeCoveredAmountForms(selectedTypes, selectedYear) {
+                return;
+            }
+
+            function generateCompanyCoveredAmountForms(selectedTypes, selectedYear) {
+                return;
+            }
+        </script>
+    @endif
+
     <script>
         $(document).ready(function () {
             // Function to generate balance display based on selected types and year
@@ -257,6 +481,8 @@
                 if (selectedYear && selectedTypes) {
                     generateBalanceDisplay(selectedTypes, selectedYear);
                     generateBpjsCoverForms(selectedTypes);
+                    generateEmployeeCoveredAmountForms(selectedTypes, selectedYear);
+                    generateCompanyCoveredAmountForms(selectedTypes, selectedYear);
                 }
             }
 
@@ -293,7 +519,7 @@
                             <label for="${type}" class="form-label">${type} Claim</label>
                             <div class="input-group">
                                 <span class="input-group-text">Rp</span>
-                                <input type="text" class="form-control currency-input" id="${type}" name="medical_costs[${type}]" placeholder="0" value="${formattedValue}" required>
+                                <input type="text" class="form-control currency-input medical-claim-amount" id="${type}" name="medical_costs[${type}]" placeholder="0" value="${formattedValue}" required>
                             </div>
                         </div>
                     `;
@@ -309,7 +535,7 @@
             $("#medical_type").on("change", function () {
                 var selectedTypes = $(this).val();
                 generateDynamicForms(selectedTypes);
-                
+
             });
 
             function initCurrencyFormatting() {
@@ -367,14 +593,101 @@
         const dateInput = document.getElementById("date");
         dateInput.setAttribute("min", formattedTwoWeeksAgo);
         dateInput.setAttribute("max", formattedToday); // Optional: To limit selection to today
-
     </script>
+    @if (auth()->check() && (auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+        "downstream"
+    ])))
+        <script>
+            $(document).ready(function () {
+                var medicalClaimAmountTypingTimer;
+
+                $(document).on("input", ".medical-claim-amount", function () {
+                    var $el = $(this);
+
+                    clearTimeout(medicalClaimAmountTypingTimer);
+
+                    var selectedDate = $("#date").val();
+                    var selectedYear = selectedDate
+                        ? new Date(selectedDate).getFullYear()
+                        : null;
+                    var selectedTypes = $("#medical_type").val();
+
+                    medicalClaimAmountTypingTimer = setTimeout(function () {
+                        var type = $el.attr("id");
+
+                        balanceMapping[type] = parseInt($el.val().replace(/\./g, ""), 10) || 0;
+
+                        generateEmployeeCoveredAmountForms(selectedTypes, selectedYear);
+                        generateCompanyCoveredAmountForms(selectedTypes, selectedYear);
+                    }, 300);
+                });
+
+                var employeeCoveredAmountTypingTimer;
+
+                $(document).on("input", ".employee-covered-amount", function () {
+                    var $el = $(this);
+
+                    clearTimeout(employeeCoveredAmountTypingTimer);
+
+                    employeeCoveredAmountTypingTimer = setTimeout(function () {
+                        var type = $el.attr("id").split("_").pop();
+                        var selectedDate = $("#date").val();
+                        var selectedYear = selectedDate ? new Date(selectedDate).getFullYear() : null;
+                        var balance = typeToBalanceMap[type]?.[selectedYear] || 0;
+                        var claimValue = balanceMapping[type] || 0;
+                        var $company = $(`#company_covered_amount_${type}`);
+                        var employeeAmount = parseInt(String($el.val()).replace(/\./g, ""), 10) || 0;
+
+                        if (claimValue > 0) {
+                            if (employeeAmount > claimValue) {
+                                employeeAmount = claimValue;
+                                $el.val(formatCurrency(employeeAmount));
+                            }
+
+                            var companyAmount = claimValue - employeeAmount;
+
+                            $company.val(formatCurrency(companyAmount));
+                        }
+                    }, 300);
+                });
+
+                var companyCoveredAmountTypingTimer;
+
+                $(document).on("input", ".company-covered-amount", function () {
+                    var $el = $(this);
+
+                    clearTimeout(companyCoveredAmountTypingTimer);
+
+                    companyCoveredAmountTypingTimer = setTimeout(function () {
+                        var type = $el.attr("id").split("_").pop();
+                        var selectedDate = $("#date").val();
+                        var selectedYear = selectedDate ? new Date(selectedDate).getFullYear() : null;
+                        var balance = typeToBalanceMap[type]?.[selectedYear] || 0;
+                        var claimValue = balanceMapping[type] || 0;
+                        var $employee = $(`#employee_covered_amount_${type}`);
+                        var companyAmount = parseInt(String($el.val()).replace(/\./g, ""), 10) || 0;
+
+                        if (claimValue > 0) {
+                            if (companyAmount > claimValue) {
+                                companyAmount = claimValue;
+                                $el.val(formatCurrency(companyAmount));
+                            }
+
+                            var employeeAmount = claimValue - companyAmount;
+
+                            $employee.val(formatCurrency(employeeAmount));
+                        }
+                    }, 300);
+                });
+            });
+        </script>
+    @endif
     <script>
         var medicalTypeData = @json($medical_type);
         var balanceMapping = @json($balanceMapping);
         var typeToBalanceMap = @json($balanceData);
+        var balanceMappingUpdated = @json($balanceMapping);
     </script>
-
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             document.querySelectorAll('.submit-button').forEach(button => {
@@ -420,11 +733,10 @@
                                 exceededType = type;
                             }
                         } else {
-
-                            if (parsedValue > plafondNumber) {
-                                exceededPlafond = true;
-                                exceededType = type;
-                            }
+                            // if (parsedValue > plafondNumber) {
+                            //     exceededPlafond = true;
+                            //     exceededType = type;
+                            // }
                         }
                     });
 
@@ -565,10 +877,10 @@
                             }
                         } else {
                             // Check if input exceeds plafond directly
-                            if (parsedValue > plafondNumber) {
-                                exceededPlafond = true;
-                                exceededType = type;
-                            }
+                            // if (parsedValue > plafondNumber) {
+                            //     exceededPlafond = true;
+                            //     exceededType = type;
+                            // }
                         }
                     });
                     // Show alert if the plafond is exceeded
@@ -605,4 +917,47 @@
             });
         });
     </script>
+
+    @if (auth()->check() && (auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+        "downstream",
+        "property",
+        "plantations",
+        "kpn plantations"
+    ])))
+        <script>
+            $('#document_received_toggle').change(function () {
+                $(this).prop('disabled', true);
+                $('#documentReceivedWrapper').addClass('text-secondary');
+                $('#documentReceivedLoading').removeClass('d-none');
+                $('#submit-button').prop('disabled', true);
+                $('#documentReceivedAtText').text('');
+
+                $.ajax({
+                    url: '/medical/admin/form-update/update/document-received-toggle/{{ $medic->usage_id }}',
+                    type: 'PUT',
+                    data: {
+                        _token: '{{ csrf_token() }}',
+                    },
+                    success: function (response) {
+                        $('#document_received_toggle').prop('disabled', false);
+                        $('#documentReceivedWrapper').removeClass('text-secondary');
+                        $('#documentReceivedLoading').addClass('d-none');
+                        $('#submit-button').prop('disabled', false);
+
+                        if (response.data.doc_received_at) {
+                            $('#documentReceivedAtText').text('(' + response.data.doc_received_at + ')');
+                        } else {
+                            $('#documentReceivedAtText').text('');
+                        }
+                    },
+                    error: function () {
+                        $('#document_received_toggle').prop('disabled', false);
+                        $('#documentReceivedWrapper').removeClass('text-secondary');
+                        $('#documentReceivedLoading').addClass('d-none');
+                        $('#submit-button').prop('disabled', false);
+                    }
+                });
+            });
+        </script>
+    @endif
 @endsection
