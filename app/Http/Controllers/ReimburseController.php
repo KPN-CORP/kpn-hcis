@@ -7,6 +7,7 @@ use App\Models\ca_transaction;
 use App\Models\CAApproval;
 use App\Models\Hotel;
 use Exception;
+use ZipArchive;
 use Illuminate\Http\Request;
 use App\Models\Company;
 use App\Models\Designation;
@@ -46,6 +47,8 @@ use App\Mail\CashAdvancedNotification;
 use App\Mail\HotelNotification;
 use App\Mail\TicketNotification;
 use App\Mail\HomeTripNotification;
+use App\Helpers\Attachment as AttachmentHelper;
+use Illuminate\Support\Facades\Storage;
 
 class ReimburseController extends Controller
 {
@@ -714,7 +717,9 @@ class ReimburseController extends Controller
         $companies = null;
         $locations = null;
 
-        if (strtolower($employee_data->group_company) == "property") {
+        if (in_array(strtolower($employee_data->group_company), [
+            "property"
+        ])) {
             $companies = Company::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("contribution_level")->get();
             $locations = Location::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("area")->get();
         } else {
@@ -1261,6 +1266,48 @@ class ReimburseController extends Controller
                 )
                 ->get();
 
+            $data_matrix_approvals_specific_employee = MatrixApproval::where(
+                    "modul",
+                    "like",
+                    "%" . $req->ca_type . "%"
+                )
+                ->where(
+                    "specific_employee_id",
+                    $employee_data->employee_id
+                )
+                ->whereRaw(
+                    '
+            ? BETWEEN
+            CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND
+            CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+                    [$total_ca],
+                )
+                ->get();
+
+            $data_matrix_approvals_specific_office_location = MatrixApproval::where(
+                    "modul",
+                    "like",
+                    "%" . $req->ca_type . "%"
+                )
+                ->where(
+                    "group_company",
+                    "like",
+                    "%" . $employee_data->group_company . "%",
+                )
+                ->where(
+                    "specific_office_location",
+                    "like",
+                    "%" . $employee_data->office_area . "%",
+                )
+                ->whereRaw(
+                    '
+            ? BETWEEN
+            CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND
+            CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+                    [$total_ca],
+                )
+                ->get();
+
             // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
             $data_approval_setting = ApprovalSetting::where("company_names", "like", "%" . $employee_data->group_company . "%")
                 ->where(function ($query) use ($employee_data) {
@@ -1273,8 +1320,16 @@ class ReimburseController extends Controller
                 })
                 ->first();
 
+            if ($data_matrix_approvals_specific_employee->isNotEmpty()) {
+                $used_data_matrix_approvals = $data_matrix_approvals_specific_employee;
+            } else if ($data_matrix_approvals_specific_office_location->isNotEmpty()) {
+                $used_data_matrix_approvals = $data_matrix_approvals_specific_office_location;
+            } else {
+                $used_data_matrix_approvals = $data_matrix_approvals;
+            }
+
             // dd($data_matrix_approvals);
-            foreach ($data_matrix_approvals as $data_matrix_approval) {
+            foreach ($used_data_matrix_approvals as $data_matrix_approval) {
                 if ($data_matrix_approval->employee_id == "cek_L1") {
                     $employee_id = $managerL1;
                 } elseif ($data_matrix_approval->employee_id == "cek_L2") {
@@ -1288,7 +1343,7 @@ class ReimburseController extends Controller
                 }
 
                 // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
-                if ($data_approval_setting) {
+                if ($data_approval_setting && $data_matrix_approvals_specific_employee->isEmpty()) {
                     if ($data_approval_setting->hcga_employee_id && ($data_matrix_approval->desc == "Dept Head HC GA" || $data_matrix_approval->desc == "HC GA")) {
                         $employee_id = $data_approval_setting->hcga_employee_id;
                     }
@@ -1421,7 +1476,9 @@ class ReimburseController extends Controller
         $companies = null;
         $locations = null;
 
-        if (strtolower($employee_data->group_company) == "property") {
+        if (in_array(strtolower($employee_data->group_company), [
+            "property"
+        ])) {
             $companies = Company::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("contribution_level")->get();
             $locations = Location::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("area")->get();
         } else {
@@ -1859,6 +1916,48 @@ class ReimburseController extends Controller
                 )
                 ->get();
 
+            $data_matrix_approvals_specific_employee = MatrixApproval::where(
+                    "modul",
+                    "like",
+                    "%" . $req->ca_type . "%"
+                )
+                ->where(
+                    "specific_employee_id",
+                    $employee_data->employee_id
+                )
+                ->whereRaw(
+                    '
+            ? BETWEEN
+            CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND
+            CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+                    [$total_ca],
+                )
+                ->get();
+
+            $data_matrix_approvals_specific_office_location = MatrixApproval::where(
+                    "modul",
+                    "like",
+                    "%" . $req->ca_type . "%"
+                )
+                ->where(
+                    "group_company",
+                    "like",
+                    "%" . $employee_data->group_company . "%",
+                )
+                ->where(
+                    "specific_office_location",
+                    "like",
+                    "%" . $employee_data->office_area . "%",
+                )
+                ->whereRaw(
+                    '
+            ? BETWEEN
+            CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND
+            CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+                    [$total_ca],
+                )
+                ->get();
+
             // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
             $data_approval_setting = ApprovalSetting::where("company_names", "like", "%" . $employee_data->group_company . "%")
                 ->where(function ($query) use ($employee_data) {
@@ -1871,8 +1970,16 @@ class ReimburseController extends Controller
                 })
                 ->first();
 
+            if ($data_matrix_approvals_specific_employee->isNotEmpty()) {
+                $used_data_matrix_approvals = $data_matrix_approvals_specific_employee;
+            } else if ($data_matrix_approvals_specific_office_location->isNotEmpty()) {
+                $used_data_matrix_approvals = $data_matrix_approvals_specific_office_location;
+            } else {
+                $used_data_matrix_approvals = $data_matrix_approvals;
+            }
+
             // dd($data_matrix_approvals);
-            foreach ($data_matrix_approvals as $data_matrix_approval) {
+            foreach ($used_data_matrix_approvals as $data_matrix_approval) {
                 if ($data_matrix_approval->employee_id == "cek_L1") {
                     $employee_id = $managerL1;
                 } elseif ($data_matrix_approval->employee_id == "cek_L2") {
@@ -1886,7 +1993,7 @@ class ReimburseController extends Controller
                 }
 
                 // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
-                if ($data_approval_setting) {
+                if ($data_approval_setting && $data_matrix_approvals_specific_employee->isEmpty()) {
                     if ($data_approval_setting->hcga_employee_id && ($data_matrix_approval->desc == "Dept Head HC GA" || $data_matrix_approval->desc == "HC GA")) {
                         $employee_id = $data_approval_setting->hcga_employee_id;
                     }
@@ -2068,7 +2175,35 @@ class ReimburseController extends Controller
                 ->where(
                     "contribution_level_code",
                     "like",
-                    "%" . $req->companyFilter . "%",
+                    "%" . $req->companyFilter ?: $employee_data->contribution_level_code . "%",
+                )
+                ->get();
+
+            $data_matrix_approvals_specific_employee = MatrixApproval::where(
+                    "modul",
+                    "like",
+                    "%extendca%"
+                )
+                ->where(
+                    "specific_employee_id",
+                    $employee_data->employee_id
+                )
+                ->get();
+
+            $data_matrix_approvals_specific_office_location = MatrixApproval::where(
+                    "modul",
+                    "like",
+                    "%extendca%"
+                )
+                ->where(
+                    "group_company",
+                    "like",
+                    "%" . $employee_data->group_company . "%",
+                )
+                ->where(
+                    "specific_office_location",
+                    "like",
+                    "%" . $employee_data->office_area . "%",
                 )
                 ->get();
 
@@ -2084,7 +2219,15 @@ class ReimburseController extends Controller
                 })
                 ->first();
 
-            foreach ($data_matrix_approvals as $data_matrix_approval) {
+            if ($data_matrix_approvals_specific_employee->isNotEmpty()) {
+                $used_data_matrix_approvals = $data_matrix_approvals_specific_employee;
+            } else if ($data_matrix_approvals_specific_office_location->isNotEmpty()) {
+                $used_data_matrix_approvals = $data_matrix_approvals_specific_office_location;
+            } else {
+                $used_data_matrix_approvals = $data_matrix_approvals;
+            }
+
+            foreach ($used_data_matrix_approvals as $data_matrix_approval) {
                 if ($data_matrix_approval->employee_id == "cek_L1") {
                     $employee_id = $managerL1;
                 } elseif ($data_matrix_approval->employee_id == "cek_L2") {
@@ -2098,7 +2241,7 @@ class ReimburseController extends Controller
                 }
 
                 // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
-                if ($data_approval_setting) {
+                if ($data_approval_setting && $data_matrix_approvals_specific_employee->isEmpty()) {
                     if ($data_approval_setting->hcga_employee_id && ($data_matrix_approval->desc == "Dept Head HC GA" || $data_matrix_approval->desc == "HC GA")) {
                         $employee_id = $data_approval_setting->hcga_employee_id;
                     }
@@ -2276,10 +2419,10 @@ class ReimburseController extends Controller
             ->whereNull("deleted_at")
             ->orderBy("layer", "asc")
             ->get();
-        if (
-            $employee_data->group_company == "Plantations" ||
-            $employee_data->group_company == "KPN Plantations"
-        ) {
+        if (in_array(strtolower($employee_data->group_company), [
+            "plantations",
+            "kpn plantations"
+        ])) {
             $allowance = "Perdiem";
         } else {
             $allowance = "Allowance";
@@ -2304,6 +2447,152 @@ class ReimburseController extends Controller
             ->set_option("enable_php", true);
 
         return $pdf->stream("Cash Advanced " . $key . ".pdf");
+    }
+
+    function cashadvancedDownloadZip($key)
+    {
+        $userId = Auth::id();
+        $parentLink = "Reimbursement";
+        $link = "Cash Advanced";
+
+        $employee_data = Employee::where("id", $userId)->first();
+        $companies = Company::orderBy("contribution_level")->get();
+        $locations = Location::orderBy("area")->get();
+        $perdiem = ListPerdiem::where("grade", $employee_data->job_level)
+            ->where(
+                "bisnis_unit",
+                "like",
+                "%" . $employee_data->group_company . "%",
+            )
+            ->first();
+        $no_sppds = CATransaction::where("user_id", $userId)
+            ->where("approval_sett", "!=", "Done")
+            ->get();
+        $transactions = CATransaction::with([
+            'employee' => function ($query) {
+                $query->with([
+                    'location',
+                ]);
+            }
+        ])->find($key);
+        $approval = ca_approval::with(["employee", "adminEmployeeById", "adminEmployeeByEmployeeId"])
+            ->where("ca_id", $key)
+            ->where("approval_status", "!=", "Rejected")
+            ->whereNull("deleted_at")
+            ->orderBy("layer", "asc")
+            ->get();
+
+        $zip = new ZipArchive();
+        $zipFileName = "Cash Advanced" . ($transactions->no_ca ? " - " . $transactions->no_ca : "") . ".zip";
+        $zipFilePath = storage_path("app/public/" . $zipFileName);
+
+        if ($zip->open($zipFilePath, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true) {
+            $pdf = PDF::loadView(
+                "hcis.reimbursements.cashadv.printCashadv",
+                [
+                    "link" => $link,
+                    "parentLink" => $parentLink,
+                    "userId" => $userId,
+                    "companies" => $companies,
+                    "locations" => $locations,
+                    "employee_data" => $employee_data,
+                    "perdiem" => $perdiem,
+                    "no_sppds" => $no_sppds,
+                    "transactions" => $transactions,
+                    "approval" => $approval,
+                ],
+            )->setPaper("a4", "potrait")->set_option("enable_php", true);
+            $pdfContent = $pdf->output();
+            $zip->addFromString(
+                "Cash Advanced " . $key . ".pdf",
+                $pdfContent,
+            );
+
+            $attachmentPaths = AttachmentHelper::resolve_paths($transactions->prove_declare);
+
+            foreach ($attachmentPaths as $attachmentPath) {
+                $zip->addFile($attachmentPath, "lampiran/" . basename($attachmentPath));
+            }
+
+            $zip->close();
+        }
+
+        return response()
+            ->download($zipFilePath)
+            ->deleteFileAfterSend(true);
+    }
+
+    function cashadvancedDeklarasiDownloadZip($key)
+    {
+        $userId = Auth::id();
+        $parentLink = "Reimbursement";
+        $link = "Cash Advanced";
+
+        $employee_data = Employee::where("id", $userId)->first();
+        $companies = Company::orderBy("contribution_level")->get();
+        $locations = Location::orderBy("area")->get();
+        $transactions = CATransaction::with([
+            "companies",
+            'employee' => function ($query) {
+                $query->with([
+                    'location',
+                ]);
+            }
+        ])->find($key);
+        $approval = ca_sett_approval::with(["employee", "adminEmployeeById", "adminEmployeeByEmployeeId"])
+            ->where("ca_id", $key)
+            ->where("approval_status", "<>", "Rejected")
+            ->whereNull("deleted_at")
+            ->orderBy("layer", "asc")
+            ->get();
+        if (
+            $employee_data->group_company == "Plantations" ||
+            $employee_data->group_company == "KPN Plantations"
+        ) {
+            $allowance = "Perdiem";
+        } else {
+            $allowance = "Allowance";
+        }
+
+        $zip = new ZipArchive();
+        $zipFileName = "Cash Advanced Deklarasi" . ($transactions->no_ca ? " - " . $transactions->no_ca : "") . ".zip";
+        $zipFilePath = storage_path("app/public/" . $zipFileName);
+
+        if ($zip->open($zipFilePath, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true) {
+            $pdf = PDF::loadView(
+                "hcis.reimbursements.cashadv.printDeklarasiCashadv",
+                [
+                    "link" => $link,
+                    "parentLink" => $parentLink,
+                    "allowance" => $allowance,
+                    "userId" => $userId,
+                    "companies" => $companies,
+                    "locations" => $locations,
+                    "employee_data" => $employee_data,
+                    "transactions" => $transactions,
+                    "approval" => $approval,
+                ],
+            )
+                ->setPaper("a4", "potrait")
+                ->set_option("enable_php", true);
+            $pdfContent = $pdf->output();
+            $zip->addFromString(
+                "Cash Advanced Deklarasi " . $key . ".pdf",
+                $pdfContent,
+            );
+
+            $attachmentPaths = AttachmentHelper::resolve_paths($transactions->prove_declare);
+
+            foreach ($attachmentPaths as $attachmentPath) {
+                $zip->addFile($attachmentPath, "lampiran/" . basename($attachmentPath));
+            }
+
+            $zip->close();
+        }
+
+        return response()
+            ->download($zipFilePath)
+            ->deleteFileAfterSend(true);
     }
 
     public function cashadvancedDeklarasi($key)
@@ -2750,6 +3039,48 @@ class ReimburseController extends Controller
                 )
                 ->get();
 
+            $data_matrix_approvals_specific_employee = MatrixApproval::where(
+                    "modul",
+                    "like",
+                    "%" . $req->ca_type . "%"
+                )
+                ->where(
+                    "specific_employee_id",
+                    $employee_data->employee_id
+                )
+                ->whereRaw(
+                    '
+            ? BETWEEN
+            CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND
+            CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+                    [$total_ca],
+                )
+                ->get();
+
+            $data_matrix_approvals_specific_office_location = MatrixApproval::where(
+                    "modul",
+                    "like",
+                    "%" . $req->ca_type . "%"
+                )
+                ->where(
+                    "group_company",
+                    "like",
+                    "%" . $employee_data->group_company . "%",
+                )
+                ->where(
+                    "specific_office_location",
+                    "like",
+                    "%" . $employee_data->office_area . "%",
+                )
+                ->whereRaw(
+                    '
+            ? BETWEEN
+            CAST(SUBSTRING_INDEX(condt, "-", 1) AS UNSIGNED) AND
+            CAST(SUBSTRING_INDEX(condt, "-", -1) AS UNSIGNED)',
+                    [$total_ca],
+                )
+                ->get();
+
             // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
             $data_approval_setting = ApprovalSetting::where("company_names", "like", "%" . $employee_data->group_company . "%")
                 ->where(function ($query) use ($employee_data) {
@@ -2762,9 +3093,17 @@ class ReimburseController extends Controller
                 })
                 ->first();
 
+            if ($data_matrix_approvals_specific_employee->isNotEmpty()) {
+                $used_data_matrix_approvals = $data_matrix_approvals_specific_employee;
+            } else if ($data_matrix_approvals_specific_office_location->isNotEmpty()) {
+                $used_data_matrix_approvals = $data_matrix_approvals_specific_office_location;
+            } else {
+                $used_data_matrix_approvals = $data_matrix_approvals;
+            }
+
             // dd($req->contribution_level_code);
             $nextApproval = null; // Inisialisasi variabel di luar loop
-            foreach ($data_matrix_approvals as $data_matrix_approval) {
+            foreach ($used_data_matrix_approvals as $data_matrix_approval) {
                 // if ($data_matrix_approval->desc == "Dept Head AR & AP") {
                 $employee_id = null;
 
@@ -2781,7 +3120,7 @@ class ReimburseController extends Controller
                 }
 
                 // TODO: MAKE SURE THIS MATCH WITH THE BUSINESS PROCESS
-                if ($data_approval_setting) {
+                if ($data_approval_setting && $data_matrix_approvals_specific_employee->isEmpty()) {
                     if ($data_approval_setting->hcga_employee_id && ($data_matrix_approval->desc == "Dept Head HC GA" || $data_matrix_approval->desc == "HC GA")) {
                         $employee_id = $data_approval_setting->hcga_employee_id;
                     }
@@ -2855,7 +3194,9 @@ class ReimburseController extends Controller
         $model->sett_id = $nextApproval->employee_id;
         $model->declaration_at = Carbon::now();
 
-        if (strtolower($employee_data->group_company) == "property") {
+        if (in_array(strtolower($employee_data->group_company), [
+            "property"
+        ])) {
             if (empty($model->no_declaration)) {
                 $model->no_declaration = $this->generateNoDeclaration();
             }
@@ -3013,7 +3354,9 @@ class ReimburseController extends Controller
         $companies = null;
         $locations = null;
 
-        if (strtolower($employee_data->group_company) == "property") {
+        if (in_array(strtolower($employee_data->group_company), [
+            "property"
+        ])) {
             $companies = Company::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("contribution_level")->get();
             $locations = Location::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("area")->get();
         } else {
@@ -3524,7 +3867,9 @@ class ReimburseController extends Controller
         $companies = null;
         $locations = null;
 
-        if (strtolower($employee_data->group_company) == "property") {
+        if (in_array(strtolower($employee_data->group_company), [
+            "property"
+        ])) {
             $companies = Company::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("contribution_level")->get();
             $locations = Location::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("area")->get();
         } else {
@@ -5044,7 +5389,9 @@ class ReimburseController extends Controller
         $companies = null;
         $locations = null;
 
-        if (strtolower($employee_data->group_company) == "property") {
+        if (in_array(strtolower($employee_data->group_company), [
+            "property"
+        ])) {
             $companies = Company::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("contribution_level")->get();
             $locations = Location::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("area")->get();
         } else {
@@ -5072,7 +5419,9 @@ class ReimburseController extends Controller
 
         $transportHubs = TransportHub::where("is_active", true);
 
-        if (strtolower($employee_data->group_company) == "downstream") {
+        if (in_array(strtolower($employee_data->group_company), [
+            "downstream"
+        ])) {
             $transportHubs = $transportHubs->where("group_company", "Downstream");
         }
 
@@ -5661,7 +6010,9 @@ class ReimburseController extends Controller
         $companies = null;
         $locations = null;
 
-        if (strtolower($employee_data->group_company) == "property") {
+        if (in_array(strtolower($employee_data->group_company), [
+            "property"
+        ])) {
             $companies = Company::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("contribution_level")->get();
             $locations = Location::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("area")->get();
         } else {
@@ -5720,7 +6071,9 @@ class ReimburseController extends Controller
 
         $transportHubs = TransportHub::where("is_active", true);
 
-        if (strtolower($employee_data->group_company) == "downstream") {
+        if (in_array(strtolower($employee_data->group_company), [
+            "downstream"
+        ])) {
             $transportHubs = $transportHubs->where("group_company", "Downstream");
         }
 
@@ -6031,8 +6384,55 @@ class ReimburseController extends Controller
 
     public function ticketDelete($key)
     {
-        $model = Tiket::findByRouteKey($key);
-        Tiket::where("no_tkt", $model->no_tkt)->delete();
+        $ticket = Tiket::findByRouteKey($key);
+        if (!$ticket) {
+            return redirect()->back()->with("error", "Tiket not found.");
+        }
+
+        $ticketNpTkt = Tiket::where("no_tkt", $ticket->no_tkt)->pluck("np_tkt");
+        $ticketEmployeeId = Employee::where("id", $ticket->user_id)
+            ->pluck("employee_id")
+            ->first();
+        $currentYear = now()->year;
+        $tiketYear = Carbon::parse($ticket->tgl_brkt_tkt)->year;
+
+        if (
+            $ticket->jns_dinas_tkt == "Cuti" &&
+            ($ticket->approval_status == "Pending L1" || $ticket->approval_status == "Pending L2") &&
+            $currentYear <= $tiketYear
+        ) {
+            $totalIncrement = 0;
+
+            foreach ($ticketNpTkt as $name) {
+                $ticketType = Tiket::where("user_id", $ticket->user_id)
+                    ->where("no_tkt", $ticket->no_tkt)
+                    ->where("tkt_only", "=", "Y")
+                    ->where("np_tkt", $name)
+                    ->value("type_tkt");
+
+                if (!$ticketType) {
+                    $ticketType = "One Way";
+                }
+
+                $incrementValue = $ticketType == "One Way" ? 1 : 2;
+                $totalIncrement += $incrementValue;
+            }
+
+            $hometripPeriod = $tiketYear;
+
+            if ($hometripPeriod > $currentYear) {
+                $hometripPeriod = $currentYear;
+            }
+
+            $homeTrip = HomeTrip::where("employee_id", $ticketEmployeeId)
+                ->where("period", $hometripPeriod)
+                ->first();
+            if ($homeTrip) {
+                $homeTrip->increment("quota", $totalIncrement);
+            }
+        }
+
+        Tiket::where("no_tkt", $ticket->no_tkt)->delete();
 
         // Redirect to the ticket page with a success message
         return redirect()
@@ -6435,7 +6835,9 @@ class ReimburseController extends Controller
 
         $transportHubs = TransportHub::where("is_active", true);
 
-        if (strtolower($employee_data->group_company) == "downstream") {
+        if (in_array(strtolower($employee_data->group_company), [
+            "downstream"
+        ])) {
             $transportHubs = $transportHubs->where("group_company", "Downstream");
         }
 
@@ -6468,13 +6870,13 @@ class ReimburseController extends Controller
 
         // Find the ticket by ID
         $ticket = Tiket::findOrFail($id);
+        $tiketYear = Carbon::parse($ticket->tgl_brkt_tkt)->year;
         $ticketUserId = $ticket->user_id;
         $ticketEmployeeId = Employee::where("id", $ticketUserId)
             ->pluck("employee_id")
             ->first();
 
         $noTkt = $ticket->no_tkt;
-        $quota = HomeTrip::where("employee_id", $ticketEmployeeId)->get();
 
         $ticketNpTkt = Tiket::where("no_tkt", $noTkt)->pluck("np_tkt");
         $ticketDate = Tiket::where("no_tkt", $noTkt)
@@ -6560,6 +6962,33 @@ class ReimburseController extends Controller
                 $rejection->save();
             }
 
+            if ($ticket->jns_dinas_tkt == "Cuti" && $currentYear <= $tiketYear) {
+                $totalIncrement = 0;
+
+                foreach ($ticketNpTkt as $name) {
+                    $ticketType = Tiket::where("user_id", $ticket->user_id)
+                        ->where("no_tkt", $ticket->no_tkt)
+                        ->where("tkt_only", "=", "Y")
+                        ->where("np_tkt", $name)
+                        ->value("type_tkt");
+
+                    if (!$ticketType) {
+                        $ticketType = "One Way";
+                    }
+
+                    $incrementValue = $ticketType == "One Way" ? 1 : 2;
+                    $totalIncrement += $incrementValue;
+                }
+
+                $homeTrip = HomeTrip::where("employee_id", $ticketEmployeeId)
+                    ->where("last_generate", "<=", $ticketDateCarbon)
+                    ->orderByDesc("period")
+                    ->first();
+                if ($homeTrip) {
+                    $homeTrip->increment("quota", $totalIncrement);
+                }
+            }
+
             // Redirect to the ticket approval page instead of back to the same page
             return redirect("/ticket/approval")->with(
                 "success",
@@ -6573,43 +7002,6 @@ class ReimburseController extends Controller
             Tiket::where("no_tkt", $noTkt)->update([
                 "approval_status" => "Approved",
             ]);
-            if ($ticket->jns_dinas_tkt == "Cuti") {
-                // Hitung total pengurangan kuota berdasarkan semua tiket
-                $totalDecrement = 0;
-
-                foreach ($ticketNpTkt as $name) {
-                    // Dapatkan type_tkt untuk setiap tiket berdasarkan nama
-                    $ticketType = Tiket::where("user_id", $ticket->user_id)
-                        ->where("no_tkt", $ticket->no_tkt)
-                        ->where("tkt_only", "=", "Y")
-                        ->where("np_tkt", $name) // Pastikan mengambil type_tkt untuk nama saat ini
-                        ->value("type_tkt");
-
-                    // Default ke 'One Way' jika type_tkt tidak ditemukan
-                    if (!$ticketType) {
-                        $ticketType = "One Way";
-                    }
-
-                    // Tentukan nilai pengurangan berdasarkan type_tkt
-                    $decrementValue = $ticketType == "One Way" ? 1 : 2;
-
-                    // Tambahkan nilai pengurangan ke total
-                    $totalDecrement += $decrementValue;
-                }
-
-                // Kurangi kuota total di HomeTrip berdasarkan employee_id
-                // HomeTrip::where('employee_id', $ticketEmployeeId)
-                //     ->where('period', $currentYear)
-                //     ->decrement('quota', $totalDecrement);
-                $homeTrip = HomeTrip::where("employee_id", $ticketEmployeeId)
-                    ->where("last_generate", "<=", $ticketDateCarbon)
-                    ->orderByDesc("period")
-                    ->first();
-
-                if ($homeTrip) {
-                    $homeTrip->decrement("quota", $totalDecrement);
-                }
-            }
         } elseif ($ticket->approval_status == "Pending L1") {
             Tiket::where("no_tkt", $noTkt)->update([
                 "approval_status" => "Pending L2",
@@ -6748,43 +7140,6 @@ class ReimburseController extends Controller
             Tiket::where("no_tkt", $noTkt)->update([
                 "approval_status" => "Approved",
             ]);
-            if ($ticket->jns_dinas_tkt == "Cuti") {
-                // Hitung total pengurangan kuota berdasarkan semua tiket
-                $totalDecrement = 0;
-
-                foreach ($ticketNpTkt as $name) {
-                    // Dapatkan type_tkt untuk setiap tiket berdasarkan nama
-                    $ticketType = Tiket::where("user_id", $ticket->user_id)
-                        ->where("no_tkt", $ticket->no_tkt)
-                        ->where("tkt_only", "=", "Y")
-                        ->where("np_tkt", $name) // Pastikan mengambil type_tkt untuk nama saat ini
-                        ->value("type_tkt");
-
-                    // Default ke 'One Way' jika type_tkt tidak ditemukan
-                    if (!$ticketType) {
-                        $ticketType = "One Way";
-                    }
-
-                    // Tentukan nilai pengurangan berdasarkan type_tkt
-                    $decrementValue = $ticketType == "One Way" ? 1 : 2;
-
-                    // Tambahkan nilai pengurangan ke total
-                    $totalDecrement += $decrementValue;
-                }
-
-                // Kurangi kuota total di HomeTrip berdasarkan employee_id
-                // HomeTrip::where('employee_id', $ticketEmployeeId)
-                //     ->where('period', $currentYear)
-                //     ->decrement('quota', $totalDecrement);
-                $homeTrip = HomeTrip::where("employee_id", $ticketEmployeeId)
-                    ->where("last_generate", "<=", $ticketDateCarbon)
-                    ->orderByDesc("period")
-                    ->first();
-
-                if ($homeTrip) {
-                    $homeTrip->decrement("quota", $totalDecrement);
-                }
-            }
         } else {
             return redirect()->back()->with("error", "Invalid status update.");
         }
@@ -6821,13 +7176,13 @@ class ReimburseController extends Controller
 
         // Find the ticket by ID
         $ticket = Tiket::findOrFail($id);
+        $tiketYear = Carbon::parse($ticket->tgl_brkt_tkt)->year;
         $ticketUserId = $ticket->user_id;
         $ticketEmployeeId = Employee::where("id", $ticketUserId)
             ->pluck("employee_id")
             ->first();
 
         $noTkt = $ticket->no_tkt;
-        $quota = HomeTrip::where("employee_id", $ticketEmployeeId)->get();
 
         $ticketNpTkt = Tiket::where("no_tkt", $noTkt)->pluck("np_tkt");
         // dd($ticketEmployeeId, $quota, $ticketNpTkt);
@@ -6909,6 +7264,32 @@ class ReimburseController extends Controller
                 $rejection->save();
             }
 
+            if ($ticket->jns_dinas_tkt == "Cuti" && $currentYear <= $tiketYear) {
+                $totalIncrement = 0;
+
+                foreach ($ticketNpTkt as $name) {
+                    $ticketType = Tiket::where("user_id", $ticket->user_id)
+                        ->where("no_tkt", $ticket->no_tkt)
+                        ->where("tkt_only", "=", "Y")
+                        ->where("np_tkt", $name)
+                        ->value("type_tkt");
+
+                    if (!$ticketType) {
+                        $ticketType = "One Way";
+                    }
+
+                    $incrementValue = $ticketType == "One Way" ? 1 : 2;
+                    $totalIncrement += $incrementValue;
+                }
+
+                $homeTrip = HomeTrip::where("employee_id", $ticketEmployeeId)
+                    ->where("period", $currentYear)
+                    ->first();
+                if ($homeTrip) {
+                    $homeTrip->increment("quota", $totalIncrement);
+                }
+            }
+
             // Redirect to the ticket approval page instead of back to the same page
             return redirect()
                 ->back()
@@ -6919,35 +7300,6 @@ class ReimburseController extends Controller
             Tiket::where("no_tkt", $noTkt)->update([
                 "approval_status" => "Approved",
             ]);
-            if ($ticket->jns_dinas_tkt == "Cuti") {
-                // Hitung total pengurangan kuota berdasarkan semua tiket
-                $totalDecrement = 0;
-
-                foreach ($ticketNpTkt as $name) {
-                    // Dapatkan type_tkt untuk setiap tiket berdasarkan nama
-                    $ticketType = Tiket::where("user_id", $ticket->user_id)
-                        ->where("no_tkt", $ticket->no_tkt)
-                        ->where("tkt_only", "=", "Y")
-                        ->where("np_tkt", $name) // Pastikan mengambil type_tkt untuk nama saat ini
-                        ->value("type_tkt");
-
-                    // Default ke 'One Way' jika type_tkt tidak ditemukan
-                    if (!$ticketType) {
-                        $ticketType = "One Way";
-                    }
-
-                    // Tentukan nilai pengurangan berdasarkan type_tkt
-                    $decrementValue = $ticketType == "One Way" ? 1 : 2;
-
-                    // Tambahkan nilai pengurangan ke total
-                    $totalDecrement += $decrementValue;
-                }
-
-                // Kurangi kuota total di HomeTrip berdasarkan employee_id
-                HomeTrip::where("employee_id", $ticketEmployeeId)
-                    ->where("period", $currentYear)
-                    ->decrement("quota", $totalDecrement);
-            }
         } elseif ($ticket->approval_status == "Pending L1") {
             Tiket::where("no_tkt", $noTkt)->update([
                 "approval_status" => "Pending L2",
@@ -7086,35 +7438,6 @@ class ReimburseController extends Controller
             Tiket::where("no_tkt", $noTkt)->update([
                 "approval_status" => "Approved",
             ]);
-            if ($ticket->jns_dinas_tkt == "Cuti") {
-                // Hitung total pengurangan kuota berdasarkan semua tiket
-                $totalDecrement = 0;
-
-                foreach ($ticketNpTkt as $name) {
-                    // Dapatkan type_tkt untuk setiap tiket berdasarkan nama
-                    $ticketType = Tiket::where("user_id", $ticket->user_id)
-                        ->where("no_tkt", $ticket->no_tkt)
-                        ->where("tkt_only", "=", "Y")
-                        ->where("np_tkt", $name) // Pastikan mengambil type_tkt untuk nama saat ini
-                        ->value("type_tkt");
-
-                    // Default ke 'One Way' jika type_tkt tidak ditemukan
-                    if (!$ticketType) {
-                        $ticketType = "One Way";
-                    }
-
-                    // Tentukan nilai pengurangan berdasarkan type_tkt
-                    $decrementValue = $ticketType == "One Way" ? 1 : 2;
-
-                    // Tambahkan nilai pengurangan ke total
-                    $totalDecrement += $decrementValue;
-                }
-
-                // Kurangi kuota total di HomeTrip berdasarkan employee_id
-                HomeTrip::where("employee_id", $ticketEmployeeId)
-                    ->where("period", $currentYear)
-                    ->decrement("quota", $totalDecrement);
-            }
         } else {
             return redirect()->back()->with("error", "Invalid status update.");
         }
@@ -7232,6 +7555,7 @@ class ReimburseController extends Controller
                     "manager_l2_id",
                     "booking_code",
                     "tkt_price",
+                    "e_tickets"
                 )
                 ->get();
 
@@ -7380,27 +7704,97 @@ class ReimburseController extends Controller
         // Ambil tiket berdasarkan ID yang diterima
         $model = Tiket::where("id", $id)->firstOrFail();
         $no_tkt = $model->no_tkt;
-        $tickets = Tiket::where("no_tkt", $no_tkt)->with("businessTrip")->get();
+        $tickets = Tiket::where("no_tkt", $no_tkt)
+            ->with("businessTrip")
+            ->get();
 
-        // dd($tickets);
         // Jika tombol booking ticket ditekan
         if ($req->has("action_tkt_book")) {
+
             // Validasi input dari form
             $req->validate([
                 "booking_code" => "required|string|max:255",
                 "booking_price" => "required|numeric|min:0",
+                "e_tickets" => "nullable|array",
+                "e_tickets.*" => "file|mimes:pdf,jpg,jpeg,png|max:2048",
+                "e_ticket_remove" => "nullable|array",
+                "e_ticket_remove.*" => "string",
             ]);
+
+            $filesToDelete = [];
+            $filesToRemove = $req->input("e_ticket_remove", []);
 
             foreach ($tickets as $ticket) {
                 $ticket->booking_code = $req->input("booking_code");
                 $ticket->tkt_price = $req->input("booking_price");
+
+                // Ambil E-ticket sebelumnya
+                $existingFiles = $ticket->e_tickets ?? [];
+
+                // Hapus file yang dipilih admin
+                if (!empty($filesToRemove)) {
+                    foreach ($filesToRemove as $filePath) {
+                        if (in_array($filePath, $existingFiles)) {
+                            $existingFiles = array_values(
+                                array_diff($existingFiles, [$filePath])
+                            );
+
+                            $filesToDelete[] = $filePath;
+                        }
+                    }
+                }
+
+                // Upload E-ticket baru
+                if ($req->hasFile("e_tickets")) {
+                    foreach ($req->file("e_tickets") as $file) {
+
+                        $fileName = time() . '_' . uniqid() . '.' .
+                            $file->getClientOriginalExtension();
+
+                        $filePath = $file->storeAs(
+                            'uploads/e-tickets',
+                            $fileName,
+                            'public'
+                        );
+
+                        $existingFiles[] = $filePath;
+                    }
+                }
+
+                // Simpan E-ticket
+                $ticket->e_tickets = array_values($existingFiles);
+
                 $ticket->save();
+            }
+
+            // Hapus file fisik jika sudah tidak digunakan record lain
+            foreach (array_unique($filesToDelete) as $filePath) {
+
+                $isUsed = Tiket::whereJsonContains('e_tickets', $filePath)
+                    ->exists();
+
+                if (!$isUsed) {
+                    Storage::disk('public')->delete($filePath);
+                }
             }
 
             return redirect()
                 ->back()
                 ->with("success", "Ticket booking updated successfully.");
         }
+    }
+
+    public function showETicket($filename)
+    {
+        $path = 'uploads/e-tickets/' . basename($filename);
+
+        if (!Storage::disk('public')->exists($path)) {
+            abort(404);
+        }
+
+        return response()->file(
+            Storage::disk('public')->path($path)
+        );
     }
 
     public function exportTicketAdminExcel(Request $request)
@@ -7417,11 +7811,132 @@ class ReimburseController extends Controller
 
     public function ticketDeleteAdmin($key)
     {
-        $model = Tiket::findByRouteKey($key);
-        Tiket::where("no_tkt", $model->no_tkt)->delete();
+        $ticket = Tiket::findByRouteKey($key);
+        if (!$ticket) {
+            return redirect()->back()->with("error", "Tiket not found.");
+        }
+
+        $ticketNpTkt = Tiket::where("no_tkt", $ticket->no_tkt)->pluck("np_tkt");
+        $ticketEmployeeId = Employee::where("id", $ticket->user_id)
+            ->pluck("employee_id")
+            ->first();
+        $currentYear = now()->year;
+        $tiketYear = Carbon::parse($ticket->tgl_brkt_tkt)->year;
+
+        if (
+            $ticket->jns_dinas_tkt == "Cuti" &&
+            ($ticket->approval_status == "Pending L1" || $ticket->approval_status == "Pending L2") &&
+            $currentYear <= $tiketYear
+        ) {
+            $totalIncrement = 0;
+
+            foreach ($ticketNpTkt as $name) {
+                $ticketType = Tiket::where("user_id", $ticket->user_id)
+                    ->where("no_tkt", $ticket->no_tkt)
+                    ->where("tkt_only", "=", "Y")
+                    ->where("np_tkt", $name)
+                    ->value("type_tkt");
+
+                if (!$ticketType) {
+                    $ticketType = "One Way";
+                }
+
+                $incrementValue = $ticketType == "One Way" ? 1 : 2;
+                $totalIncrement += $incrementValue;
+            }
+
+            $hometripPeriod = $tiketYear;
+
+            if ($hometripPeriod > $currentYear) {
+                $hometripPeriod = $currentYear;
+            }
+
+            $homeTrip = HomeTrip::where("employee_id", $ticketEmployeeId)
+                ->where("period", $hometripPeriod)
+                ->first();
+            if ($homeTrip) {
+                $homeTrip->increment("quota", $totalIncrement);
+            }
+        }
+
+        Tiket::where("no_tkt", $ticket->no_tkt)->delete();
 
         // Redirect to the ticket page with a success message
         return redirect()->back()->with("success", "Tickets has been deleted");
+    }
+
+    public function getAttachmentsAdmin($id) {
+        try {
+            $transaction = CATransaction::where("id", $id)->first();
+            if (!$transaction) {
+                return response()->json([
+                    'ca_attachments' => null
+                ]);
+            }
+
+            $attachmentPaths = AttachmentHelper::resolve_paths($transaction->prove_declare);
+            $caAttachments = [];
+
+            foreach ($attachmentPaths as $attachmentPath) {
+                // Normalize slash
+                $attachmentPath = str_replace('\\', '/', $attachmentPath);
+
+                // Ambil path setelah storage/app/public/
+                $marker = 'storage/app/public/';
+
+                $position = strpos($attachmentPath, $marker);
+
+                if ($position !== false) {
+                    $relativePath = substr(
+                        $attachmentPath,
+                        $position + strlen($marker)
+                    );
+                } else {
+                    $relativePath = $attachmentPath;
+                }
+
+                $caAttachments[] = [
+                    'url' => route('cashadvanced.admin.attachment.view', [
+                        'id' => $transaction->id,
+                        'path' => $relativePath,
+                    ]),
+                    "name" => basename($attachmentPath)
+                ];
+            }
+
+            return response()->json([
+                'ca_attachments' => $caAttachments,
+            ]);
+        } catch (Exception $e) {
+            return response()->json([
+                'ca_attachments' => null,
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function viewAttachmentAdmin($id, Request $request)
+    {
+        $transaction = CATransaction::findOrFail($id);
+
+        $path = $request->query('path');
+
+        if (!$path) {
+            abort(404);
+        }
+
+        $basePath = realpath(storage_path('app/public'));
+        $filePath = realpath(storage_path('app/public/' . $path));
+
+        if (!$filePath || !str_starts_with($filePath, $basePath . DIRECTORY_SEPARATOR)) {
+            abort(404);
+        }
+
+        if (!file_exists($filePath)) {
+            abort(404);
+        }
+
+        return response()->file($filePath);
     }
 
     private function getRomanMonth($month)
@@ -7471,6 +7986,41 @@ class ReimburseController extends Controller
         } else if ($employee->employee_id == "01112040001") {
             return [
                 "l1" => "01126010012",
+                "l2" => "-",
+                "l3" => "-",
+                "l4" => "-",
+                "l5" => "-",
+                "l6" => "-",
+                "l7" => "-",
+            ];
+        } else if ($employee->employee_id == "02114020045") {
+            return [
+                "l1" => "01113090005",
+                "l2" => "01123090014",
+            ];
+        } else if ($employee->employee_id == "01118120004") {
+            return [
+                "l1" => "03125040086",
+                "l2" => "-",
+                "l3" => "-",
+                "l4" => "-",
+                "l5" => "-",
+                "l6" => "-",
+                "l7" => "-",
+            ];
+        } else if ($employee->employee_id == "01110100001") {
+            return [
+                "l1" => "03125040086",
+                "l2" => "-",
+                "l3" => "-",
+                "l4" => "-",
+                "l5" => "-",
+                "l6" => "-",
+                "l7" => "-",
+            ];
+        } else if ($employee->employee_id == "03126010125") {
+            return [
+                "l1" => "03125040086",
                 "l2" => "-",
                 "l3" => "-",
                 "l4" => "-",

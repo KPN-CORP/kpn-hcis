@@ -16,13 +16,13 @@ use App\Models\CATransaction;
 use App\Models\BusinessTrip;
 use App\Models\Hotel;
 use App\Models\Tiket;
+use App\Services\ELogService;
+use App\Jobs\ELogInsertFirstReceiptJob;
 use App\Models\MedicalType;
 use App\Models\MedicalHospital;
 use App\Mail\MedicalOverPlafondNotification;
 // use App\Models\ELogFirstReceipt;
 // use App\Helpers\ELog as ELogHelper;
-use App\Services\ELogService;
-use App\Jobs\ELogInsertFirstReceiptJob;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Carbon\Carbon;
@@ -38,6 +38,7 @@ use App\Exports\MedicalDetailExport;
 use App\Mail\MedicalNotification;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Http\Client\ConnectionException;
+use App\Jobs\MedicalPaidDateSyncJob;
 use Barryvdh\DomPDF\Facade\Pdf as PDF;
 
 class MedicalController extends Controller
@@ -89,6 +90,7 @@ class MedicalController extends Controller
             "verif_by",
             "balance_verif",
             "approved_by",
+            DB::raw("DATE_FORMAT(paid_date, '%Y-%m-%d') as paid_date"),
             "doc_status",
             DB::raw(
                 'SUM(CASE WHEN medical_type = "Maternity" THEN balance ELSE 0 END) as maternity_total',
@@ -104,7 +106,8 @@ class MedicalController extends Controller
             ),
             "status",
             DB::raw("MAX(created_at) as latest_created_at"),
-            "is_revise"
+            "is_revise",
+            "paid_date"
         )
             ->where("employee_id", $employee_id)
             ->groupBy(
@@ -119,7 +122,8 @@ class MedicalController extends Controller
                 "balance_verif",
                 "approved_by",
                 "doc_status",
-                "is_revise"
+                "is_revise",
+                "paid_date"
             )
             ->orderBy("latest_created_at", "desc")
             ->get();
@@ -180,41 +184,13 @@ class MedicalController extends Controller
                 ->value("usage_id");
 
             $item->usage_id = $usageId;
+            $item->formatted_paid_date = "-";
 
-            return $item;
-        });
+            if ($item->paid_date && !empty($item->paid_date)) {
+                $item->formatted_paid_date = Carbon::parse($item->paid_date)->format('Y-m-d');
+            }
 
-        $url =
-            "https://dsmprd-gm.gamasap.com:44300/sap/opu/odata/sap/ZCDS_MED_CLAIM_CDS/ZCDS_MED_CLAIM";
-
-        $filter = "\$filter=(NIK%20eq%20%27{$employee_id}%27)";
-        $params = "?$filter&\$format=json";
-
-        try {
-            $response = Http::withBasicAuth("GPFN-FICOFM", "Kpn@2023")
-                ->timeout(2)
-                ->connectTimeout(1)
-                ->withHeaders([
-                    "Accept" => "application/json",
-                ])
-                ->get($url . $params);
-        } catch (ConnectionException $e) {
-            $response = null;
-        }
-
-        $results = [];
-
-        if ($response && $response->successful()) {
-            $data = $response->json();
-            $results = $data["d"]["results"] ?? [];
-        }
-
-        $sapIndex = collect($results)->keyBy("Hcis_Id");
-
-        $medical->transform(function ($item) use ($sapIndex) {
-            $sapData = $sapIndex->get($item->no_medic);
-
-            $item->paid_date = $sapData["Paid_date"] ?? null;
+            MedicalPaidDateSyncJob::dispatch($usageId);
 
             return $item;
         });
@@ -561,6 +537,23 @@ class MedicalController extends Controller
 
         $statusValue = $request->has("action_draft") ? "Draft" : "Pending";
         $employee_data = Employee::where("id", $userId)->first();
+        if (!$employee_data) {
+            return redirect()
+                ->route("medical")
+                ->with("error", "Employee data not found.");
+        }
+
+        if (empty($employee_data->bank_account_number)) {
+            return redirect()
+                ->route("medical")
+                ->with("error", "Bank account number is empty.");
+        }
+
+        if (empty($employee_data->bank_account_name) && empty($employee_data->bank_account_name_payroll)) {
+            return redirect()
+                ->route("medical")
+                ->with("error", "Bank account name is empty.");
+        }
 
         $docStatusValue = "Document Pending";
 
@@ -660,19 +653,16 @@ class MedicalController extends Controller
                 "medical_proof" => $medical_proof_path,
                 "reason" => $request->reason,
                 "doc_status" => $docStatusValue,
-                "doc_status_previous" => $docStatusValue
+                "doc_status_previous" => $docStatusValue,
+                "billing_type" => "Reimbursement",
+                "elog_medical_type" => "Reimbursement",
+                "elog_vendor" => "SMEDICAL"
             ]);
-
-            // dd($employee_id);
-
-            // $MDCNotificationLayer = Employee::where('employee_id', $employee_id)->pluck('email')->first();
-            // if ($MDCNotificationLayer) {
-            //     // Kirim email ke pengguna transaksi (employee pada layer terakhir)
-            //     Mail::to($MDCNotificationLayer)->send(new MedicalNotification($healthCoverage));
-            // }
         }
 
-        if (strtolower($employee_data->group_company) == "downstream") {
+        if ($statusValue == "Pending" && in_array(strtolower($employee_data->group_company), [
+            "downstream"
+        ])) {
             $plafonds = MasterPlafond::where("group_name", $employee_data->job_level)
                 ->get()
                 ->keyBy("medical_type");
@@ -828,6 +818,11 @@ class MedicalController extends Controller
         $userId = Auth::id();
         $employee_id = Auth::user()->employee_id;
         $existingMedical = HealthCoverage::where("usage_id", $id)->first();
+
+        $today = Carbon::today();
+        $imagePath = public_path("images/kop.jpg");
+        $imageContent = file_get_contents($imagePath);
+        $base64Image = "data:image/png;base64," . base64_encode($imageContent);
 
         if (!$existingMedical) {
             return redirect()
@@ -999,6 +994,9 @@ class MedicalController extends Controller
                         "rejected_by" => null,
                         "is_revise" => false,
                         "revise_info" => null,
+                        "billing_type" => "Reimbursement",
+                        "elog_medical_type" => "Reimbursement",
+                        "elog_vendor" => "SMEDICAL"
                     ]),
                 );
             }
@@ -1011,6 +1009,65 @@ class MedicalController extends Controller
                 ->each(function ($coverage) {
                     $coverage->delete();
                 });
+        }
+
+        if ($statusValue == "Pending" && in_array(strtolower($employee_data->group_company), [
+            "downstream"
+        ])) {
+            $plafonds = MasterPlafond::where("group_name", $employee_data->job_level)
+                ->get()
+                ->keyBy("medical_type");
+
+            $healthPlans = HealthPlan::where("employee_id", $employee_data->employee_id)
+                ->where("period", $period)
+                ->whereNull("deleted_at")
+                ->get()
+                ->keyBy("medical_type");
+
+            $healthCoverages = HealthCoverage::where("employee_id", $employee_data->employee_id)
+                ->where("period", $period)
+                ->where("status", "Pending")
+                ->whereNull("deleted_at")
+                ->get()
+                ->groupBy("medical_type")
+                ->map(function ($coverages) {
+                    return $coverages->sum("balance");
+                });
+
+            foreach($healthCoverages as $key => $val) {
+                $plafond = $plafonds[$key];
+                if (!$plafond) {
+                    continue;
+                }
+
+                $healthPlan = $healthPlans[$key];
+                if (!$healthPlan) {
+                    continue;
+                }
+
+                if ($val > $healthPlan->balance && $healthPlan->over_plafond_email_sent_date == null) {
+                    $totalUsage = HealthCoverage::where("employee_id", $employee_data->employee_id)
+                        ->where("period", $healthCoverage->period)
+                        ->whereIn("status", ["Pending", "Done"])
+                        ->where("medical_type", $healthPlan->medical_type)
+                        ->whereNull("deleted_at")
+                        ->sum("balance");
+
+                    Mail::to($employee_data->email)->bcc('dali.kewara@kpn-corp.com')->queue(
+                        (new MedicalOverPlafondNotification(
+                            $plafond,
+                            $healthPlan,
+                            $employee_data,
+                            $totalUsage,
+                            $base64Image
+                        ))->onQueue(config('queue.hcis_queue'))
+                    );
+
+                    $healthPlan->over_plafond_email_sent_date = $today;
+
+                    $healthPlan->save();
+                }
+            }
         }
 
         return redirect()
@@ -1089,7 +1146,7 @@ class MedicalController extends Controller
             if ($md && strtolower($medical_type) == strtolower($md->medical_type)) {
                 $medical_balance = $md->balance_verif && !empty($md->balance_verif) ? $md->balance_verif : $md->balance;
                 $medical_plan = $medical_plans[$medical_type];
-                $medical_plafond_balance = $medical_plan[0]->balance;
+                $medical_plafond_balance = $md->plafond_amount_before ?? $medical_plan[0]->balance;
                 $medical_closing_plafond_balance = $medical_plafond_balance - $medical_balance;
                 $medical_opening_balance_plafond += $medical_plafond_balance;
                 $medical_total_current_claim += $medical_balance;
@@ -1118,7 +1175,9 @@ class MedicalController extends Controller
             $medical_approvals["employee_names"][] = $medical_data->employee_received->fullname;
             $medical_approvals["dates"][] = $medical_data->doc_received_at;
         } else {
-            if (strtolower($employee_data->group_company) == "property") {
+            if (in_array(strtolower($employee_data->group_company), [
+                "property"
+            ])) {
                 $medical_approvals["labels"][] = "Received";
                 $medical_approvals["statuses"][] = "";
                 $medical_approvals["role_names"][] = "HC Officer";
@@ -1140,7 +1199,9 @@ class MedicalController extends Controller
             $medical_approvals["employee_names"][] = $medical_data->employee_verified->fullname;
             $medical_approvals["dates"][] = $medical_data->verif_at;
         } else {
-            if (strtolower($employee_data->group_company) == "property") {
+            if (in_array(strtolower($employee_data->group_company), [
+                "property"
+            ])) {
                 $medical_approvals["labels"][] = "Verified";
                 $medical_approvals["statuses"][] = "";
                 $medical_approvals["role_names"][] = "HC Officer";
@@ -1162,7 +1223,9 @@ class MedicalController extends Controller
             $medical_approvals["employee_names"][] = $medical_data->employee_approved->fullname;
             $medical_approvals["dates"][] = $medical_data->approved_at;
         } else {
-            if (strtolower($employee_data->group_company) == "property") {
+            if (in_array(strtolower($employee_data->group_company), [
+                "property"
+            ])) {
                 $medical_approvals["labels"][] = "Approved";
                 $medical_approvals["statuses"][] = "";
                 $medical_approvals["role_names"][] = "HC Director";
@@ -1181,7 +1244,9 @@ class MedicalController extends Controller
         $medical_formatted_total_current_claim = number_format($medical_total_current_claim, 0, ',', '.');
         $medical_formatted_closing_balance_plafond = number_format($medical_closing_balance_plafond, 0, ',', '.');
 
-        if (strtolower($employee_data->group_company) == "downstream") {
+        if (in_array(strtolower($employee_data->group_company), [
+            "downstream"
+        ])) {
             $medical_formatted_opening_balance_plafond = '';
             $medical_formatted_closing_balance_plafond = '';
         }
@@ -1422,6 +1487,13 @@ class MedicalController extends Controller
                 ->first();
 
             if ($existingCoverage) {
+                $existingCoverageEmployee = Employee::where("employee_id", $existingCoverage->employee_id)->first();
+                if (!$existingCoverageEmployee) {
+                    return redirect()
+                        ->route("medical.confirmation")
+                        ->with("error", "Employee data not found");
+                }
+
                 $bpjs_cost = isset($bpjs_costs[$medical_type])
                     ? (int) str_replace(".", "", $bpjs_costs[$medical_type])
                     : 0;
@@ -1444,6 +1516,30 @@ class MedicalController extends Controller
                     $docReceivedAt = Carbon::now();
                 }
 
+                $medicalPlanAmountBefore = $medical_plan->balance;
+
+                if (in_array(strtolower($existingCoverageEmployee->group_company), [
+                    "downstream",
+                    "plantations",
+                    "kpn plantations"
+                ])) {
+                    $deductionCost = $verif_cost;
+
+                    if ($companyCoveredAmount !== null) {
+                        $deductionCost = $companyCoveredAmount;
+                    }
+
+                    if (($deductionCost > $medical_plan->balance) || $medical_plan->balance <= 0) {
+                        return redirect()
+                            ->route("medical.confirmation")
+                            ->with("error", "Medical plafond exceded");
+                    }
+
+                    $medical_plan->balance -= $deductionCost;
+
+                    $medical_plan->save();
+                }
+
                 $existingCoverage->update([
                     "balance_verif" => $verif_cost,
                     "verif_by" => $employee_id,
@@ -1457,7 +1553,8 @@ class MedicalController extends Controller
                     "is_revise" => false,
                     "revise_info" => null,
                     "employee_covered_amount" => $employeeCoveredAmount,
-                    "company_covered_amount" => $companyCoveredAmount
+                    "company_covered_amount" => $companyCoveredAmount,
+                    "plafond_amount_before" => $medicalPlanAmountBefore
                 ]);
                 if ($medical_plan->balance < $verif_cost) {
                     $old_balance_total =
@@ -1999,6 +2096,8 @@ class MedicalController extends Controller
             "balance_bpjs",
             "medical_type",
         );
+        $balanceEmployeeCoveredMapping = $medicGroup->pluck("employee_covered_amount", "medical_type");
+        $balanceCompanyCoveredMapping = $medicGroup->pluck("company_covered_amount", "medical_type");
         $selectedDisease = $medic->disease;
 
         // Fetch related data as before
@@ -2027,6 +2126,8 @@ class MedicalController extends Controller
                 "selectedMedicalTypes",
                 "balanceData",
                 "balanceBPJSMapping",
+                "balanceEmployeeCoveredMapping",
+                "balanceCompanyCoveredMapping"
             ),
         );
     }
@@ -2052,6 +2153,39 @@ class MedicalController extends Controller
 
             // Loop through each health coverage record and update accordingly
             foreach ($healthCoverages as $coverage) {
+                $employeeId = $coverage->employee_id;
+                $medicalType = $coverage->medical_type;
+                $period = $coverage->period;
+                $balance = $coverage->balance;
+                $balanceVerif = $coverage->balance_verif;
+                $companyCoveredAmount = $coverage->company_covered_amount;
+                $plafondRefundAmount = 0;
+
+                $employee = Employee::where("employee_id", $employeeId)->first();
+                if (!$employee) {
+                    return redirect()
+                        ->route("medical.approval")
+                        ->with("error", "Employee data not found.");
+                }
+
+                $healthPlan = HealthPlan::where("employee_id", $employeeId)
+                    ->where("medical_type", $medicalType)
+                    ->where("period", $period)
+                    ->first();
+                if (!$healthPlan) {
+                    return redirect()
+                        ->route("medical.approval")
+                        ->with("error", "Medical Plafond data not found.");
+                }
+
+                if ($companyCoveredAmount !== null) {
+                    $plafondRefundAmount = $companyCoveredAmount;
+                } else if ($balanceVerif !== null) {
+                    $plafondRefundAmount = $balanceVerif;
+                } else if ($balance !== null) {
+                    $plafondRefundAmount = $balance;
+                }
+
                 // Update the health coverage record to reflect rejection
                 $coverage->update([
                     "status" => $statusValue,
@@ -2063,6 +2197,16 @@ class MedicalController extends Controller
                     "is_revise" => false,
                     "revise_info" => null,
                 ]);
+
+                if (in_array(strtolower($employee->group_company), [
+                    "downstream",
+                    "plantations",
+                    "kpn plantations"
+                ])) {
+                    $healthPlan->balance += $plafondRefundAmount;
+
+                    $healthPlan->save();
+                }
             }
 
             return redirect()
@@ -2080,25 +2224,63 @@ class MedicalController extends Controller
                 $medical->no_medic,
             )->get();
 
+            $coverageID = null;
+
             // Loop through each health coverage record and update accordingly
             foreach ($healthCoverages as $coverage) {
+                $coverageID = $coverage->usage_id;
                 $medicalType = $coverage->medical_type;
                 $balanceVerif = $coverage->balance_verif;
+                $companyCoveredAmount = $coverage->company_covered_amount;
                 $employeeId = $coverage->employee_id;
                 $date = Carbon::parse($request->date);
-                $period = $date->year;
+                $period = $coverage->period;
 
-                // Fetch the health plan for this employee and medical type
+                $employee = Employee::where("employee_id", $employeeId)->first();
+                if (!$employee) {
+                    return redirect()
+                        ->route("medical.approval")
+                        ->with("error", "Employee data not found.");
+                }
+
                 $healthPlan = HealthPlan::where("employee_id", $employeeId)
                     ->where("medical_type", $medicalType)
-                    ->where("period", $coverage->period) //$period
+                    ->where("period", $period)
                     ->first();
-
-                if ($healthPlan) {
-                    $healthPlan->balance -= $balanceVerif;
-                    $healthPlan->save();
+                if (!$healthPlan) {
+                    return redirect()
+                        ->route("medical.approval")
+                        ->with("error", "Medical Plafond data not found.");
                 }
-                // Update the medical record to mark it as done and store verification info
+
+                if (in_array(strtolower($employee->group_company), [
+                    "downstream",
+                    "plantations",
+                    "kpn plantations"
+                ])) {
+                    // PLAFOND DEDUCTION HAPPEND ON VERIFY PROCESS
+                    // if ($healthPlan->balance <= 0) {
+                    //     return redirect()
+                    //         ->route("medical")
+                    //         ->with("error", "Medical plafond exceded");
+                    // }
+                    //
+                    // if ($companyCoveredAmount !== null) {
+                    //     $healthPlan->balance -= $companyCoveredAmount;
+                    // } else {
+                    //     $healthPlan->balance -= $balanceVerif;
+                    // }
+                } else {
+                    $plafondAmountBefore = null;
+
+                    if ($healthPlan) {
+                        $plafondAmountBefore = $healthPlan->balance;
+                        $healthPlan->balance -= $balanceVerif;
+
+                        $healthPlan->save();
+                    }
+                }
+
                 $coverage->update([
                     "status" => $statusValue,
                     "doc_status" => "Reimbursement Approved",
@@ -2107,9 +2289,12 @@ class MedicalController extends Controller
                     "approved_at" => now(),
                     "is_revise" => false,
                     "revise_info" => null,
+                    "plafond_amount_before" => $plafondAmountBefore,
                 ]);
+            }
 
-                ELogInsertFirstReceiptJob::dispatch($coverage->usage_id);
+            if ($coverageID && !empty($coverageID)) {
+                ELogInsertFirstReceiptJob::dispatch($coverageID);
             }
 
             return redirect()
@@ -2303,7 +2488,15 @@ class MedicalController extends Controller
             }
         }
 
-        $medicalGroup = $healthCoverageQuery->get()->groupBy("employee_id");
+        $medicalGroup = $healthCoverageQuery->get()
+            ->each(function ($item) {
+                $item->formatted_paid_date = "-";
+
+                if ($item->paid_date && !empty($item->paid_date)) {
+                    $item->formatted_paid_date = Carbon::parse($item->paid_date)->format('Y-m-d');
+                }
+            })
+            ->groupBy("employee_id");
 
         $query = Employee::with([
             "employee",
@@ -3238,11 +3431,13 @@ class MedicalController extends Controller
                     );
             }
         } catch (\App\Exceptions\ImportDataInvalidException $e) {
+            Log::error($e);
             // Catch custom exception and redirect back with error message
             return redirect()
                 ->back()
                 ->withErrors(["import_error" => $e->getMessage()]);
         } catch (\Exception $e) {
+            Log::error($e);
             // Catch any other unexpected exceptions and redirect with a generic error message
             return redirect()
                 ->back()

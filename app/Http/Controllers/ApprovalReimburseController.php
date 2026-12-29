@@ -284,10 +284,21 @@ class ApprovalReimburseController extends Controller
     {
         $userId = Auth::id();
         $employeeId = auth()->user()->employee_id;
-        $model = ca_approval::where('ca_id', $ca_id)->where('employee_id', $employeeId)->firstOrFail();
+        $models = ca_approval::where('ca_id', $ca_id)->where('employee_id', $employeeId)->orderBy('layer', 'asc')->get();
+
+        $model = null;
+        $isApproved = true;
+
+        foreach($models as $m) {
+            if ($m->approval_status == "Pending") {
+                $model = $m;
+                $isApproved = false;
+                break;
+            }
+        }
 
         // Cek apakah ini sudah di-approve atau tidak
-        if ($model->approval_status == 'Approved') {
+        if (!$model || $isApproved) {
             return redirect()->route('approval.cashadvanced')->with('Warning', 'This approval has already been approved.');
         }
 
@@ -468,11 +479,21 @@ class ApprovalReimburseController extends Controller
     {
         // $userId = Auth::id();
         // $employeeId = auth()->user()->employee_id;
-        $model = ca_approval::where('ca_id', $ca_id)->where('employee_id', $employeeId)->firstOrFail();
-        // dd($ca_id);
+        $models = ca_approval::where('ca_id', $ca_id)->where('employee_id', $employeeId)->orderBy('layer', 'asc')->get();
+
+        $model = null;
+        $isApproved = true;
+
+        foreach($models as $m) {
+            if ($m->approval_status == "Pending") {
+                $model = $m;
+                $isApproved = false;
+                break;
+            }
+        }
 
         // Cek apakah ini sudah di-approve atau tidak
-        if ($model->approval_status == 'Approved') {
+        if (!$model || $isApproved) {
             return redirect()->route('blank.pageUn')->with('success', 'This approval has already been approved.');
         }
 

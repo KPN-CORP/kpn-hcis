@@ -21,8 +21,8 @@ class HttpClient {
                 'payload' => $payload,
             ]);
 
-            $http = Http::connectTimeout(1)
-                ->timeout(1)
+            $http = Http::connectTimeout(10)
+                ->timeout(60)
                 ->acceptJson()
                 ->withHeaders($headers);
 
@@ -84,13 +84,13 @@ class HttpClient {
         return [
             'status' => false,
             'http_status' => $status,
-            'data' => null,
+            'data' => $body ?? [],
             'error' => $body ?? $response->body(),
         ];
     }
 
-    public function getJSON(string $url, array $headers = []): array {
-        $response = $this->request('get', $url, $headers);
+    public function getJSON(string $url, array|object $payload = [], array $headers = []): array {
+        $response = $this->request('get', $url, $headers, $payload);
 
         return $this->formatResponse($response);
     }

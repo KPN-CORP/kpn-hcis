@@ -1,4 +1,8 @@
-@if (auth()->check() && (auth()->user()->employee && (strtolower(auth()->user()->employee->group_company) == "downstream")))
+@if (auth()->check() && auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+    "downstream",
+    "plantations",
+    "kpn plantations",
+]))
     <script>
         function filterTransportHubByType(element) {
             const type = $(element).val();

@@ -440,6 +440,14 @@ Route::middleware("auth")->group(function () {
             ApprovalReimburseController::class,
             "cashadvancedActionExtendAdmin",
         ])->name("approvalExtAdmin.cashadvancedExtApprovedAdmin");
+        Route::get("/cashadvanced/admin/attachment/{id}", [
+            ReimburseController::class,
+            "getAttachmentsAdmin",
+        ])->name("cashadvanced.admin.attachment");
+        Route::get("/cashadvanced/admin/attachment/view/{id}", [
+            ReimburseController::class,
+            "viewAttachmentAdmin",
+        ])->name("cashadvanced.admin.attachment.view");
     });
 
     // Route::get('/cashadvanced/deklarasi/form/{id}', [ReimburseController::class, 'cashadvancedDeklarasi'])->name('cashadvanced.deklarasi');
@@ -464,7 +472,7 @@ Route::middleware("auth")->group(function () {
     ])->name("cashadvanced.declare");
     Route::get("/cashadvanced/deklarasi/download/{id}", [
         ReimburseController::class,
-        "cashadvancedDownloadDeklarasi",
+        "cashadvancedDeklarasiDownload",
     ])->name("cashadvanced.downloadDeclare");
 
     // My Cash Advanced Done
@@ -680,6 +688,8 @@ Route::middleware("auth")->group(function () {
             "updateStatusTicketAdmin",
         ])->name("changeStatus.ticket.admin");
     });
+
+    Route::get('/ticket/e-ticket/{filename}', [ReimburseController::class, 'showETicket'])->name('ticket.e-ticket');
 
     // My Goals
     Route::get("/goals", [MyGoalController::class, "index"])->name("goals");
@@ -976,6 +986,10 @@ Route::middleware("auth")->group(function () {
             BusinessTripController::class,
             "deleteAdmin",
         ])->name("delete.btAdmin");
+        Route::get("/businessTrip/admin/attachment/{id}", [
+            BusinessTripController::class,
+            "getAttachmentsAdmin",
+        ])->name("businessTrip.admin.attachment");
 
         //division
         Route::get("/businessTrip/admin/division", [
@@ -1157,6 +1171,41 @@ Route::middleware("auth")->group(function () {
         HomeTripController::class,
         "homeTripAdminDetail",
     ])->name("home-trip.detail");
+    Route::get("/home-trip/admin/get-eligible-periods", [
+        HomeTripController::class,
+        "homeTripGetEligiblePeriods",
+    ])->name("home-trip.admin.get-eligible-periods");
+    Route::get("/home-trip/admin/get-eligible-employees/{period}", [
+        HomeTripController::class,
+        "homeTripGetEligibleEmployees",
+    ])->name("home-trip.admin.get-eligible-employees");
+    Route::post("/home-trip/admin/add-plafond", [
+        HomeTripController::class,
+        "homeTripPlafondAdd",
+    ])->name("home-trip.admin.add-plafond");
+    Route::post("/home-trip/admin/update-plafond", [
+        HomeTripController::class,
+        "homeTripPlafondUpdate",
+    ])->name("home-trip.admin.update-plafond");
+    Route::post("/home-trip/admin/import-plafond", [
+        HomeTripController::class,
+        "homeTripPlafondImport",
+    ])->name("home-trip.admin.import-plafond");
+    Route::get("/home-trip/admin/import-plafond-template", function () {
+        $path = Storage::disk('public')->path(
+            'uploads/template_import_hometrip_plafond.xlsx'
+        );
+
+        return response()->download(
+            $path,
+            'template_import_hometrip_plafond.xlsx',
+            [
+                'Cache-Control' => 'private, no-store, no-cache, must-revalidate, max-age=0',
+                'Pragma' => 'no-cache',
+                'Expires' => '0',
+            ]
+        );
+    })->name("home-trip.admin.import-plafond-template");
     // });
 
     //Home Trip

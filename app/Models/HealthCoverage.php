@@ -45,6 +45,9 @@ class HealthCoverage extends Model
         'medical_proof',
         'submission_type',
         'deleted_at',
+        'elog_insert_first_receipt_sync_date',
+        'paid_date',
+        'paid_amount',
         'reason',
         'doc_status',
         'doc_status_previous',
@@ -52,11 +55,13 @@ class HealthCoverage extends Model
         'doc_received_at',
         'is_revise',
         'revise_info',
-        'elog_vendor',
-        'elog_medical_type',
-        'elog_insert_first_receipt_sync_date',
         'employee_covered_amount',
-        'company_covered_amount'
+        'company_covered_amount',
+        'elog_medical_type',
+        'elog_vendor',
+        'billing_type',
+        'plafond_amount_before',
+        'elog_insert_first_receipt_sync_date',
     ];
 
     public function employee()

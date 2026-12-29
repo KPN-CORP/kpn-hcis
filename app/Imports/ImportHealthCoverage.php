@@ -8,7 +8,9 @@ use App\Models\HealthPlan;
 use App\Models\MasterMedical;
 use App\Models\Employee;
 use App\Models\MasterPlafond;
+use App\Models\MedicalHospital;
 use Maatwebsite\Excel\Concerns\ToModel;
+use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -19,8 +21,9 @@ use App\Mail\MedicalNotification;
 use App\Mail\MedicalOverPlafondNotification;
 use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Facades\Excel;
+use App\Jobs\ELogInsertFirstReceiptJob;
 
-class ImportHealthCoverage implements ToModel
+class ImportHealthCoverage implements ToModel, WithMultipleSheets
 {
     private $batchRecords = [];
     private $failedRows = [];
@@ -37,6 +40,13 @@ class ImportHealthCoverage implements ToModel
         $imagePath = public_path("images/kop.jpg");
         $imageContent = file_get_contents($imagePath);
         $this->base64Image = "data:image/png;base64," . base64_encode($imageContent);
+    }
+
+    public function sheets(): array
+    {
+        return [
+            0 => $this,
+        ];
     }
 
     public function generateNoMedic()
@@ -98,7 +108,7 @@ class ImportHealthCoverage implements ToModel
             $row[6] == $patDummy
         ) {
             throw new ImportDataInvalidException(
-                "You can Import Dummy data to Database.",
+                "You can't Import Dummy data to Database.",
             );
         }
 
@@ -152,8 +162,9 @@ class ImportHealthCoverage implements ToModel
 
         $employeeCoveredAmount = null;
         $companyCoveredAmount = null;
+        $billingType = null;
 
-        if (array_key_exists(14, $row) && !empty($row[14]) && is_numeric($row[14])) {
+        if (array_key_exists(14, $row) && is_numeric($row[14])) {
             $employeeCoveredAmount = $row[14];
 
             if ($employeeCoveredAmount < 0) {
@@ -161,11 +172,19 @@ class ImportHealthCoverage implements ToModel
             }
         }
 
-        if (array_key_exists(15, $row) && !empty($row[15]) && is_numeric($row[15])) {
+        if (array_key_exists(15, $row) && is_numeric($row[15])) {
             $companyCoveredAmount = $row[15];
 
             if ($companyCoveredAmount < 0) {
                 $errorMessage = "Company Covered Amount tidak boleh minus.";
+            }
+        }
+
+        if (array_key_exists(16, $row) && !empty($row[16])) {
+            $billingType = $row[16];
+
+            if (!in_array($billingType, ['Reimbursement', 'Non Reimbursement'], true)) {
+                $billingType = null;
             }
         }
 
@@ -189,7 +208,9 @@ class ImportHealthCoverage implements ToModel
 
         // Jika ada error, simpan ke array gagal
         if ($errorMessage) {
-            if (array_key_exists(15, $row)) {
+            if (array_key_exists(16, $row)) {
+                $row[17] = $errorMessage; // Simpan error di kolom ke-17
+            } else if (array_key_exists(15, $row)) {
                 $row[16] = $errorMessage; // Simpan error di kolom ke-16
             } else {
                 $row[14] = $errorMessage; // Simpan error di kolom ke-14
@@ -224,8 +245,11 @@ class ImportHealthCoverage implements ToModel
             "approved_by" => $employee->employee_id,
             "created_at" => now(),
             "approved_at" => now(),
+            "doc_status" => "Reimbursement Approved",
+            "doc_status_previous" => "Reimbursement Approved",
             "employee_covered_amount" => $employeeCoveredAmount,
-            "company_covered_amount" => $companyCoveredAmount
+            "company_covered_amount" => $companyCoveredAmount,
+            "billing_type" => $billingType
         ]);
 
         $this->batchRecords[] = $healthCoverage;
@@ -239,6 +263,28 @@ class ImportHealthCoverage implements ToModel
         $groupedRecords = collect($this->batchRecords)->groupBy("employee_id");
 
         foreach ($this->batchRecords as $healthCoverage) {
+            $hospitalName = $healthCoverage->hospital_name ?? '';
+
+            $existMedicalHospital = MedicalHospital::where('is_active', true)
+                ->where(function ($q) use ($hospitalName) {
+                    $q->where('hospital_name', $hospitalName)
+                      ->orWhereRaw('LOWER(hospital_name) = ?', [strtolower($hospitalName)]);
+                })
+                ->first();
+            if ($existMedicalHospital) {
+                $healthCoverage->elog_vendor = $existMedicalHospital->vendor_code;
+
+                if (!$healthCoverage->billing_type || $healthCoverage->billing_type == null) {
+                    $healthCoverage->billing_type = "Non Reimbursement";
+                }
+
+                $healthCoverage->elog_medical_type = $healthCoverage->billing_type;
+            }
+
+            if ($healthCoverage->billing_type == "Reimbursement") {
+                $healthCoverage->elog_vendor = "SMEDICAL";
+            }
+
             $this->performCalculations($healthCoverage); // Perhitungan hanya dilakukan di sini
         }
 
@@ -300,10 +346,8 @@ class ImportHealthCoverage implements ToModel
         }
 
         $initialBalance = $healthPlan->balance;
-
-        // if ($initialBalance > 0) {
-        $healthPlan->balance -= $healthCoverage->balance;
-        // }
+        $healthCoverage->plafond_amount_before = $initialBalance;
+        $healthPlanBalance = $initialBalance - $healthCoverage->balance;
 
         if ($initialBalance >= 0 && $healthCoverage->balance > $initialBalance) {
             $healthCoverage->balance_uncoverage = $healthCoverage->balance - $initialBalance;
@@ -313,7 +357,17 @@ class ImportHealthCoverage implements ToModel
             $healthCoverage->balance_uncoverage = 0;
         }
 
-        // dd($healthPlan->balance);
+        if (in_array(strtolower($employee->group_company), [
+            "downstream",
+            "plantations",
+            "kpn plantations"
+        ])) {
+            if ($healthCoverage->company_covered_amount !== null) {
+                $healthPlanBalance = $initialBalance - $healthCoverage->company_covered_amount;
+            }
+        }
+
+        $healthPlan->balance = $healthPlanBalance;
 
         $totalUsage = HealthCoverage::where("employee_id", $employee->employee_id)
             ->where("period", $healthCoverage->period)
@@ -322,7 +376,9 @@ class ImportHealthCoverage implements ToModel
             ->whereNull("deleted_at")
             ->sum("balance");
 
-        if ($totalUsage > $healthPlan->balance && $healthPlan->over_plafond_email_sent_date == null && (strtolower($employee->group_company) == "downstream")) {
+        if ($totalUsage > $healthPlan->balance && $healthPlan->over_plafond_email_sent_date == null && (in_array(strtolower($employee->group_company), [
+            "downstream"
+        ]))) {
             Mail::to($employee->email)->bcc('dali.kewara@kpn-corp.com')->queue(
                 (new MedicalOverPlafondNotification(
                     $plafond,
@@ -343,5 +399,9 @@ class ImportHealthCoverage implements ToModel
     private function calculateBalance(HealthCoverage $healthCoverage)
     {
         $healthCoverage->save();
+
+        if ($healthCoverage->status == "Done" || $healthCoverage->doc_status == "Reimbursement Approved") {
+            ELogInsertFirstReceiptJob::dispatch($healthCoverage->usage_id);
+        }
     }
 }
