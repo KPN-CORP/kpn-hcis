@@ -36,7 +36,12 @@
                             enctype="multipart/form-data">
                             @csrf
 
-                            @if (auth()->check() && (auth()->user()->employee && (strtolower(auth()->user()->employee->group_company) == "property")))
+                            @if (auth()->check() && (auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+                                "downstream",
+                                "property",
+                                "plantations",
+                                "kpn plantations"
+                            ])))
                                 <div class="row">
                                     <div class="col-md-6">
                                         <table width="100%" class="">
@@ -120,7 +125,10 @@
                                     </select>
                                 </div>
 
-                                @if (auth()->check() && (auth()->user()->employee && (strtolower(auth()->user()->employee->group_company) == "property")))
+                                @if (auth()->check() && (auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+                                    "downstream",
+                                    "property"
+                                ])))
                                     @php
                                         $isOtherHospital = !in_array($medic->hospital_name, $medical_hospitals->toArray());
                                     @endphp
@@ -501,13 +509,43 @@
         }
     }
 
-    // Ambil tanggal hari ini
+    // // Ambil tanggal hari ini
+    // const today = new Date();
+
+    // // Set tanggal ke 2 bulan yang lalu
+    // const twoMonthsAgo = new Date();
+    // twoMonthsAgo.setMonth(today.getMonth() - 2);
+    // twoMonthsAgo.setDate(today.getDate() + 1); // Ditambah 1 agar hasilnya H-2 bulan + 1 hari
+
     const today = new Date();
 
-    // Set tanggal ke 2 bulan yang lalu
-    const twoMonthsAgo = new Date();
-    twoMonthsAgo.setMonth(today.getMonth() - 2);
-    twoMonthsAgo.setDate(today.getDate() + 1); // Ditambah 1 agar hasilnya H-2 bulan + 1 hari
+    const targetYear = today.getFullYear();
+    const targetMonth = today.getMonth() - 2;
+
+    const lastDayOfTargetMonth = new Date(
+        targetYear,
+        targetMonth + 1,
+        0
+    ).getDate();
+
+    const targetDate = Math.min(
+        today.getDate(),
+        lastDayOfTargetMonth
+    );
+
+    const twoMonthsAgo = new Date(
+        targetYear,
+        targetMonth,
+        targetDate
+    );
+
+    twoMonthsAgo.setDate(
+        twoMonthsAgo.getDate() + 1
+    );
+
+    //
+    //
+    //
 
     // Format tanggal ke YYYY-MM-DD
     const formattedToday = today.toISOString().split("T")[0];
@@ -932,7 +970,10 @@
 
     </script>
 
-    @if (auth()->check() && (auth()->user()->employee && (strtolower(auth()->user()->employee->group_company) == "property")))
+    @if (auth()->check() && (auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+        "downstream",
+        "property"
+    ])))
         <script>
             $(document).ready(function () {
                 $('#hospital_name').select2({

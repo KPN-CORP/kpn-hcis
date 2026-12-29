@@ -125,7 +125,10 @@
             <td class="label">Name</td>
             <td class="colon">:</td>
             <td class="value">{{ $transactions->employee->fullname }}
-                @if($transactions->employee->group_company === 'Plantations')
+                @if(in_array(strtolower($transactions->employee->group_company), [
+                    "plantations",
+                    "kpn plantations"
+                ]))
                     ({{ $transactions->employee->job_level }})
                 @endif
             </td>
@@ -228,7 +231,10 @@
                 </tr>
                 <tr>
                     <td class="label">
-                        @if (in_array($transactions->employee->group_company, ['KPN Plantations', 'Plantations']))
+                        @if (in_array(strtolower($transactions->employee->group_company), [
+                            "plantations",
+                            "kpn plantations"
+                        ]))
                             Perdiem
                         @else
                             Allowance
@@ -248,11 +254,10 @@
                     </td>
                 </tr>
 
-                @if (isset($declareCA['detail_meals']) &&
-                        !(
-                            in_array($transactions->employee->group_company, ['KPN Plantations', 'Plantations']) &&
-                            $transactions->employee->job_level < '8A'
-                        )
+                @if (isset($declareCA['detail_meals']) && !(in_array(strtolower($transactions->employee->group_company), [
+                    "plantations",
+                    "kpn plantations"
+                ]) && $transactions->employee->job_level < '8A')
                     )
                     <tr>
                         <td>Meals</td>
@@ -328,7 +333,10 @@
                 </tr>
                 <tr>
                     <td class="label">
-                        @if (in_array($transactions->employee->group_company, ['KPN Plantations', 'Plantations']))
+                        @if (in_array(strtolower($transactions->employee->group_company), [
+                            "plantations",
+                            "kpn plantations"
+                        ]))
                             Perdiem
                         @else
                             Allowance
@@ -365,11 +373,10 @@
                             style="float: right;">{{ number_format(array_sum(array_column($declareCA['detail_perdiem'], 'nominal')), 0, ',', '.') }}</span>
                     </td>
                 </tr>
-                @if (isset($declareCA['detail_meals']) &&
-                        !(
-                            in_array($transactions->employee->group_company, ['KPN Plantations', 'Plantations']) &&
-                            $transactions->employee->job_level < '8A'
-                        )
+                @if (isset($declareCA['detail_meals']) && !(in_array(strtolower($transactions->employee->group_company), [
+                    "plantations",
+                    "kpn plantations"
+                ]) && $transactions->employee->job_level < '8A')
                     )
                     <tr>
                         <td>Meals</td>
@@ -702,7 +709,9 @@
                                     @endif
                                 @endforeach
                             </tr>
-                            @if (auth()->check() && (auth()->user()->employee && (strtolower(auth()->user()->employee->group_company) == "property")))
+                            @if (auth()->check() && (auth()->user()->employee && in_array(strtolower(auth()->user()->employee->group_company), [
+                                "property"
+                            ])))
                                 @php
                                     $isApprovedByAdmin = false;
                                     foreach ($approval as $role) {
@@ -1320,7 +1329,7 @@
             @if ($transactions->approval_status != 'Rejected')
                 @if (isset($detailCA['detail_lainnya']) &&
                         count($detailCA['detail_lainnya']) > 0 &&
-                        !empty($detailCA['detail_lainnya'][0]['keterangan']))
+                        !empty($detailCA['detail_lainnya'][0]['tanggal']))
                     <table class="table-approve">
                         <tr>
                             <th colspan="3"><b>Others Plan :</b></th>
@@ -1359,7 +1368,7 @@
                 @endif
             @endif
 
-            @if (count($declareCA['detail_lainnya']) > 0 && !empty($declareCA['detail_lainnya'][0]['keterangan']))
+            @if (count($declareCA['detail_lainnya']) > 0 && !empty($declareCA['detail_lainnya'][0]['tanggal']))
                 <table class="table-approve">
                     <tr>
                         <th colspan="4"><b>Others Declaration :</b></th>

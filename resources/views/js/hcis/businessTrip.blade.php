@@ -1130,6 +1130,9 @@
     });
 
     //Ticket JS
+    // Keep in sync with the limit in SearchController::searchNik
+    const TICKET_EMPLOYEE_PAGE_SIZE = 30;
+
     function LuarKotaTicketInit() {
         let formTicketCount = 1;
         const maxTicketForms = 5;
@@ -1344,6 +1347,7 @@
                 toggleRequiredAttributes(addedForm, ticketCheckbox.checked);
                 updateFormNumbers();
                 initializeAllSelect2(); // Initialize Select2 for new dropdowns
+                initializeTransportSelect2();
             } else {
                 Swal.fire({
                     title: "Warning!",
@@ -1405,37 +1409,101 @@
                         <b>TICKET ${formNumber}</b>
                     </div>
                     <div class="row">
-                        <div class="col-md-4 mb-2">
-                            <label class="form-label">Employee Name</label>
-                            <select class="form-select form-select-sm selection2" id="noktp_tkt_${formNumber}" name="noktp_tkt[]">
-                               <option value="">Please Select</option>
-                            </select>
-                        </div>
-                        <div class="col-md-4 mb-2">
-                            <label class="form-label">From</label>
-                            <div class="input-group">
-                                <input class="form-control form-control-sm" name="dari_tkt[]" type="text" placeholder="ex. Yogyakarta (YIA)">
+                        @if (auth()->check() && (auth()->user()->employee && (strtolower(auth()->user()->employee->group_company) == "downstream")))
+                            <div class="col-md-4 mb-2">
+                                <label class="form-label">Transportation Type</label>
+                                <div class="input-group">
+                                    <select class="form-select form-select-sm select2" name="jenis_tkt[]" id="jenis_tkt_${formNumber}" onchange="filterTransportHubByType(this)">
+                                        <option value="">Select Transportation Type</option>
+                                        <option value="Train">Train</option>
+                                        <option value="Airplane">Airplane</option>
+                                        <option value="Ferry">Ferry</option>
+                                    </select>
+                                </div>
                             </div>
-                        </div>
-                        <div class="col-md-4 mb-2">
-                            <label class="form-label">To</label>
-                            <div class="input-group">
-                                <input class="form-control form-control-sm" name="ke_tkt[]" type="text" placeholder="ex. Jakarta (CGK)">
-                            </div>
-                        </div>
-                    </div>
-                     <div class="row">
-                        <div class="col-md-6 mb-2">
-                            <label class="form-label">Transportation Type</label>
-                            <div class="input-group">
-                                <select class="form-select form-select-sm select2" name="jenis_tkt[]" id="jenis_tkt_${formNumber}">
-                                    <option value="">Select Transportation Type</option>
-                                    <option value="Train">Train</option>
-                                    <option value="Airplane">Airplane</option>
-                                    <option value="Ferry">Ferry</option>
+                        @else
+                            <div class="col-md-4 mb-2">
+                                <label class="form-label">Employee Name</label>
+                                <select class="form-select form-select-sm selection2" id="noktp_tkt_${formNumber}" name="noktp_tkt[]">
+                                <option value="">Please Select</option>
                                 </select>
                             </div>
-                        </div>
+                        @endif
+                        @if (auth()->check() && (auth()->user()->employee && (strtolower(auth()->user()->employee->group_company) == "downstream")))
+                            <div class="col-md-4 mb-2">
+                                <label for="dari_tkt" class="form-label">From</label>
+                                <select class="form-select form-select-sm select2 select2-transport-hub" name="dari_tkt[]" id="dari_tkt" onchange="DariTiketToggleOthers()" required>
+                                    <option value="">--- Choose Location ---</option>
+                                    @foreach ($transport_hubs as $transport_hub)
+                                        <option value="{{ $transport_hub }}">
+                                            {{ $transport_hub }}
+                                        </option>
+                                    @endforeach
+                                    <option value="Others">Others</option>
+                                </select>
+                                <div class="row">
+                                    <div class="">
+                                        <input type="text" name="others_dari_tkt[]" id="others_dari_tkt"
+                                        class="form-control form-control-sm mt-2" placeholder="ex: Yogyakarta (YIA)"
+                                        value="" style="display: none;">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4 mb-2">
+                                <label for="ke_tkt" class="form-label">To</label>
+                                <select class="form-select form-select-sm select2 select2-transport-hub" name="ke_tkt[]" id="ke_tkt" onchange="KeTiketToggleOthers()" required>
+                                    <option value="">--- Choose Location ---</option>
+                                    @foreach ($transport_hubs as $transport_hub)
+                                        <option value="{{ $transport_hub }}">
+                                            {{ $transport_hub }}
+                                        </option>
+                                    @endforeach
+                                    <option value="Others">Others</option>
+                                </select>
+                                <div class="row">
+                                    <div class="">
+                                        <input type="text" name="others_ke_tkt[]" id="others_ke_tkt"
+                                        class="form-control form-control-sm mt-2" placeholder="ex: Jakarta (CGK)"
+                                        value="" style="display: none;">
+                                    </div>
+                                </div>
+                            </div>
+                        @else
+                            <div class="col-md-4 mb-2">
+                                <label class="form-label">From</label>
+                                <div class="input-group">
+                                    <input class="form-control form-control-sm" name="dari_tkt[]" type="text" placeholder="ex. Yogyakarta (YIA)">
+                                </div>
+                            </div>
+                            <div class="col-md-4 mb-2">
+                                <label class="form-label">To</label>
+                                <div class="input-group">
+                                    <input class="form-control form-control-sm" name="ke_tkt[]" type="text" placeholder="ex. Jakarta (CGK)">
+                                </div>
+                            </div>
+                        @endif
+                    </div>
+                     <div class="row">
+                        @if (auth()->check() && (auth()->user()->employee && (strtolower(auth()->user()->employee->group_company) == "downstream")))
+                            <div class="col-md-6 mb-2">
+                                <label class="form-label">Employee Name</label>
+                                <select class="form-select form-select-sm selection2" id="noktp_tkt_${formNumber}" name="noktp_tkt[]">
+                                <option value="">Please Select</option>
+                                </select>
+                            </div>
+                        @else
+                            <div class="col-md-6 mb-2">
+                                <label class="form-label">Transportation Type</label>
+                                <div class="input-group">
+                                    <select class="form-select form-select-sm select2" name="jenis_tkt[]" id="jenis_tkt_${formNumber}" onchange="filterTransportHubByType(this)">
+                                        <option value="">Select Transportation Type</option>
+                                        <option value="Train">Train</option>
+                                        <option value="Airplane">Airplane</option>
+                                        <option value="Ferry">Ferry</option>
+                                    </select>
+                                </div>
+                            </div>
+                        @endif
                         <div class="col-md-6 mb-2">
                             <label class="form-label">Ticket Type</label>
                             <select class="form-select form-select-sm" name="type_tkt[]">
@@ -1488,6 +1556,52 @@
             </div>`;
         }
 
+        // Replaced by initializeAllSelect2() below: this version only ever loaded the first page,
+        // because the server does not return total_count.
+        // function initializeAllSelect2() {
+        //     $(".selection2").each(function() {
+        //         const $select = $(this);
+        //         if (!$select.data("select2")) {
+        //             const config = {
+        //                 theme: "bootstrap-5",
+        //                 width: "100%",
+        //                 minimumInputLength: 0, // Allow searching without any input
+        //                 allowClear: true, // Adds an "x" to clear the selection
+        //                 placeholder: "Please Select", // Placeholder text
+        //                 ajax: {
+        //                     url: "/search/name",
+        //                     dataType: "json",
+        //                     delay: 250,
+        //                     data: function(params) {
+        //                         return {
+        //                             searchTerm: params.term ||
+        //                                 "", // Send empty string if no search term
+        //                             page: params.page || 1,
+        //                         };
+        //                     },
+        //                     processResults: function(data, params) {
+        //                         params.page = params.page || 1;
+        //                         return {
+        //                             results: data.map(function(item) {
+        //                                 return {
+        //                                     id: item.ktp,
+        //                                     text: item.employee_id + " - " + item.fullname,
+        //                                 };
+        //                             }),
+        //                             pagination: {
+        //                                 more: params.page * 30 < data.total_count,
+        //                             },
+        //                         };
+        //                     },
+        //                     cache: true,
+        //                 },
+        //             };
+        //
+        //             $select.select2(config);
+        //         }
+        //     });
+        // }
+
         function initializeAllSelect2() {
             $(".selection2").each(function() {
                 const $select = $(this);
@@ -1519,7 +1633,7 @@
                                         };
                                     }),
                                     pagination: {
-                                        more: params.page * 30 < data.total_count,
+                                        more: data.length === TICKET_EMPLOYEE_PAGE_SIZE,
                                     },
                                 };
                             },
@@ -1765,6 +1879,7 @@
                 );
                 updateFormNumbersDalamKota();
                 initializeAllSelect2DalamKota();
+                initializeTransportSelect2();
             } else {
                 Swal.fire({
                     title: "Warning!",
@@ -1827,37 +1942,101 @@
                         <b>TICKET ${formNumber}</b>
                     </div>
                     <div class="row">
-                        <div class="col-md-4 mb-2">
-                            <label class="form-label">Employee Name</label>
-                            <select class="form-select form-select-sm selection-dalam-kota2" id="noktp_tkt_dalam_kota_${formNumber}" name="noktp_tkt_dalam_kota[]">
-                               <option value="">Please Select</option>
-                            </select>
-                        </div>
-                        <div class="col-md-4 mb-2">
-                            <label class="form-label">From</label>
-                            <div class="input-group">
-                                <input class="form-control form-control-sm" name="dari_tkt_dalam_kota[]" type="text" placeholder="ex. Yogyakarta (YIA)">
+                        @if (auth()->check() && (auth()->user()->employee && (strtolower(auth()->user()->employee->group_company) == "downstream")))
+                            <div class="col-md-4 mb-2">
+                                <label class="form-label">Transportation Type</label>
+                                <div class="input-group">
+                                    <select class="form-select form-select-sm select2" name="jenis_tkt_dalam_kota[]" id="jenis_tkt_dalam_kota_${formNumber}" onchange="filterTransportHubByType(this)">
+                                        <option value="">Select Transportation Type</option>
+                                        <option value="Train">Train</option>
+                                        <option value="Airplane">Airplane</option>
+                                        <option value="Ferry">Ferry</option>
+                                    </select>
+                                </div>
                             </div>
-                        </div>
-                        <div class="col-md-4 mb-2">
-                            <label class="form-label">To</label>
-                            <div class="input-group">
-                                <input class="form-control form-control-sm" name="ke_tkt_dalam_kota[]" type="text" placeholder="ex. Jakarta (CGK)">
-                            </div>
-                        </div>
-                    </div>
-                     <div class="row">
-                        <div class="col-md-6 mb-2">
-                            <label class="form-label">Transportation Type</label>
-                            <div class="input-group">
-                                <select class="form-select form-select-sm select2" name="jenis_tkt_dalam_kota[]" id="jenis_tkt_dalam_kota_${formNumber}">
-                                    <option value="">Select Transportation Type</option>
-                                    <option value="Train">Train</option>
-                                    <option value="Airplane">Airplane</option>
-                                    <option value="Ferry">Ferry</option>
+                        @else
+                            <div class="col-md-4 mb-2">
+                                <label class="form-label">Employee Name</label>
+                                <select class="form-select form-select-sm selection-dalam-kota2 selection2" id="noktp_tkt_dalam_kota_${formNumber}" name="noktp_tkt_dalam_kota[]">
+                                <option value="">Please Select</option>
                                 </select>
                             </div>
-                        </div>
+                        @endif
+                        @if (auth()->check() && (auth()->user()->employee && (strtolower(auth()->user()->employee->group_company) == "downstream")))
+                            <div class="col-md-4 mb-2">
+                                <label for="dari_tkt_dalam_kota" class="form-label">From</label>
+                                <select class="form-select form-select-sm select2 select2-transport-hub" name="dari_tkt_dalam_kota[]" id="dari_tkt_dalam_kota" onchange="DariTiketDalamKotaToggleOthers()" required>
+                                    <option value="">--- Choose Location ---</option>
+                                    @foreach ($transport_hubs as $transport_hub)
+                                        <option value="{{ $transport_hub }}">
+                                            {{ $transport_hub }}
+                                        </option>
+                                    @endforeach
+                                    <option value="Others">Others</option>
+                                </select>
+                                <div class="row">
+                                    <div class="">
+                                        <input type="text" name="others_dari_tkt_dalam_kota[]" id="others_dari_tkt_dalam_kota"
+                                        class="form-control form-control-sm mt-2" placeholder="ex: Yogyakarta (YIA)"
+                                        value="" style="display: none;">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4 mb-2">
+                                <label for="ke_tkt_dalam_kota" class="form-label">To</label>
+                                <select class="form-select form-select-sm select2 select2-transport-hub" name="ke_tkt_dalam_kota[]" id="ke_tkt_dalam_kota" onchange="KeTiketDalamKotaToggleOthers()" required>
+                                    <option value="">--- Choose Location ---</option>
+                                    @foreach ($transport_hubs as $transport_hub)
+                                        <option value="{{ $transport_hub }}">
+                                            {{ $transport_hub }}
+                                        </option>
+                                    @endforeach
+                                    <option value="Others">Others</option>
+                                </select>
+                                <div class="row">
+                                    <div class="">
+                                        <input type="text" name="others_ke_tkt_dalam_kota[]" id="others_ke_tkt_dalam_kota"
+                                        class="form-control form-control-sm mt-2" placeholder="ex: Jakarta (CGK)"
+                                        value="" style="display: none;">
+                                    </div>
+                                </div>
+                            </div>
+                        @else
+                            <div class="col-md-4 mb-2">
+                                <label class="form-label">From</label>
+                                <div class="input-group">
+                                    <input class="form-control form-control-sm" name="dari_tkt_dalam_kota[]" type="text" placeholder="ex. Yogyakarta (YIA)">
+                                </div>
+                            </div>
+                            <div class="col-md-4 mb-2">
+                                <label class="form-label">To</label>
+                                <div class="input-group">
+                                    <input class="form-control form-control-sm" name="ke_tkt_dalam_kota[]" type="text" placeholder="ex. Jakarta (CGK)">
+                                </div>
+                            </div>
+                        @endif
+                    </div>
+                     <div class="row">
+                        @if (auth()->check() && (auth()->user()->employee && (strtolower(auth()->user()->employee->group_company) == "downstream")))
+                            <div class="col-md-6 mb-2">
+                                <label class="form-label">Employee Name</label>
+                                <select class="form-select form-select-sm selection-dalam-kota2 selection2" id="noktp_tkt_dalam_kota_${formNumber}" name="noktp_tkt_dalam_kota[]">
+                                <option value="">Please Select</option>
+                                </select>
+                            </div>
+                        @else
+                            <div class="col-md-6 mb-2">
+                                <label class="form-label">Transportation Type</label>
+                                <div class="input-group">
+                                    <select class="form-select form-select-sm select2" name="jenis_tkt_dalam_kota[]" id="jenis_tkt_dalam_kota_${formNumber}" onchange="filterTransportHubByType(this)">
+                                        <option value="">Select Transportation Type</option>
+                                        <option value="Train">Train</option>
+                                        <option value="Airplane">Airplane</option>
+                                        <option value="Ferry">Ferry</option>
+                                    </select>
+                                </div>
+                            </div>
+                        @endif
                         <div class="col-md-6 mb-2">
                             <label class="form-label">Ticket Type</label>
                             <select class="form-select form-select-sm" name="type_tkt_dalam_kota[]">
@@ -1910,6 +2089,52 @@
             </div>`;
         }
 
+        // Replaced by initializeAllSelect2DalamKota() below: this version only ever loaded the first page,
+        // because the server does not return total_count.
+        // function initializeAllSelect2DalamKota() {
+        //     $(".selection-dalam-kota2").each(function() {
+        //         const $select = $(this);
+        //         if (!$select.data("select2")) {
+        //             const config = {
+        //                 theme: "bootstrap-5",
+        //                 width: "100%",
+        //                 minimumInputLength: 0, // Allow searching without any input
+        //                 allowClear: true, // Adds an "x" to clear the selection
+        //                 placeholder: "Please Select", // Placeholder text
+        //                 ajax: {
+        //                     url: "/search/name",
+        //                     dataType: "json",
+        //                     delay: 250,
+        //                     data: function(params) {
+        //                         return {
+        //                             searchTerm: params.term ||
+        //                                 "", // Send empty string if no search term
+        //                             page: params.page || 1,
+        //                         };
+        //                     },
+        //                     processResults: function(data, params) {
+        //                         params.page = params.page || 1;
+        //                         return {
+        //                             results: data.map(function(item) {
+        //                                 return {
+        //                                     id: item.ktp,
+        //                                     text: item.employee_id + " - " + item.fullname,
+        //                                 };
+        //                             }),
+        //                             pagination: {
+        //                                 more: params.page * 30 < data.total_count,
+        //                             },
+        //                         };
+        //                     },
+        //                     cache: true,
+        //                 },
+        //             };
+        //
+        //             $select.select2(config);
+        //         }
+        //     });
+        // }
+
         function initializeAllSelect2DalamKota() {
             $(".selection-dalam-kota2").each(function() {
                 const $select = $(this);
@@ -1941,7 +2166,7 @@
                                         };
                                     }),
                                     pagination: {
-                                        more: params.page * 30 < data.total_count,
+                                        more: data.length === TICKET_EMPLOYEE_PAGE_SIZE,
                                     },
                                 };
                             },
@@ -3558,4 +3783,20 @@
 
         document.getElementById("ca_decla").value = `${year}-${month}-${day}`;
     });
+
+    function initializeTransportSelect2() {
+        $(".select2-transport-hub").each(function() {
+            console.log(this);
+            const $select = $(this);
+
+            if (!$select.data("select2")) {
+                $select.select2({
+                    theme: "bootstrap-5",
+                    width: "100%",
+                    minimumInputLength: 0,
+                    allowClear: false
+                });
+            }
+        });
+    }
 </script>

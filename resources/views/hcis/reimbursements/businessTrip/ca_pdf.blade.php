@@ -333,23 +333,23 @@
         <br>
 
         @if (
-        auth()->user()->employee &&
-        (
+            auth()->user()->employee &&
             (
                 (
-                    strtolower(auth()->user()->employee->group_company ?? '') === 'plantations' ||
-                    strtolower(auth()->user()->employee->group_company ?? '') === 'kpn plantations'
+                    (
+                        strtolower(auth()->user()->employee->group_company ?? '') === 'plantations' ||
+                        strtolower(auth()->user()->employee->group_company ?? '') === 'kpn plantations'
+                    )
+                    &&
+                    (
+                        strtolower(auth()->user()->employee->office_area ?? '') === 'ho gama tower' ||
+                        strtolower(auth()->user()->employee->office_area ?? '') === 'head office - jakarta'
+                    )
                 )
-                &&
-                (
-                    strtolower(auth()->user()->employee->office_area ?? '') === 'ho gama tower' ||
-                    strtolower(auth()->user()->employee->office_area ?? '') === 'head office - jakarta'
-                )
+                ||
+                auth()->user()->employee->employee_id === '02114020045'
             )
-            ||
-            auth()->user()->employee->employee_id === '02114020045'
         )
-    )
             <div style="page-break-after:always;">
 
                 <!-- ================= BARIS ATAS ================= -->
@@ -890,7 +890,7 @@
                     </table>
                 @endif
 
-                @if (count($detailCA['detail_lainnya']) > 0 && !empty($detailCA['detail_lainnya'][0]['keterangan']))
+                @if (count($detailCA['detail_lainnya']) > 0 && !empty($detailCA['detail_lainnya'][0]['tanggal']))
                     <table class="table-approve">
                         <tr>
                             <th colspan="4"><b>Others Plan :</b></th>
