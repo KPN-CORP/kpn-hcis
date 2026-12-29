@@ -56,7 +56,8 @@ class HealthCoverage extends Model
         'company_covered_amount',
         'elog_medical_type',
         'elog_vendor',
-        'billing_type'
+        'billing_type',
+        'plafond_amount_before'
     ];
 
     public function employee()
