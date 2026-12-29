@@ -26,6 +26,7 @@ use App\Models\HealthCoverage;
 use App\Models\ApprovalPriority;
 use App\Models\ApprovalSetting;
 use App\Models\master_holiday;
+use App\Models\TransportHub;
 use Carbon\Carbon;
 use Excel;
 use Illuminate\Support\Facades\DB;
@@ -569,10 +570,10 @@ class BusinessTripController extends Controller
 
         $isDisabled = $isApproved->count() >= 2;
 
-        if (
-            $employee_data->group_company == "Plantations" ||
-            $employee_data->group_company == "KPN Plantations"
-        ) {
+        if (in_array(strtolower($employee_data->group_company), [
+            "plantations",
+            "kpn plantations"
+        ])) {
             $allowance = "Perdiem";
         } else {
             $allowance = "Allowance";
@@ -704,7 +705,9 @@ class BusinessTripController extends Controller
         $companies = null;
         $locations = null;
 
-        if (strtolower($employee_data->group_company) == "property") {
+        if (in_array(strtolower($employee_data->group_company), [
+            "property"
+        ])) {
             $companies = Company::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("contribution_level")->get();
             $locations = Location::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("area")->get();
         } else {
@@ -713,6 +716,15 @@ class BusinessTripController extends Controller
         }
 
         $holiday = master_holiday::pluck("tanggal_libur")->toArray();
+        $transportHubs = TransportHub::where("is_active", true);
+
+        if (in_array(strtolower($employee_data->group_company), [
+            "downstream"
+        ])) {
+            $transportHubs = $transportHubs->where("group_company", "Downstream");
+        }
+
+        $transportHubs = $transportHubs->pluck("name");
 
         return view("hcis.reimbursements.businessTrip.editFormBt", [
             "n" => $n,
@@ -740,6 +752,7 @@ class BusinessTripController extends Controller
             "isDisabled" => $isDisabled,
             "revisiInfo" => $revisiInfo,
             "holiday" => $holiday,
+            "transport_hubs" => $transportHubs,
         ]);
     }
 
@@ -2150,10 +2163,10 @@ class BusinessTripController extends Controller
         $oldNoSppd = $n->no_sppd;
         $userId = Auth::id();
         $employee = Employee::where("id", $userId)->first();
-        if (
-            $employee->group_company == "Plantations" ||
-            $employee->group_company == "KPN Plantations"
-        ) {
+        if (in_array(strtolower($employee->group_company), [
+            "plantations",
+            "kpn plantations"
+        ])) {
             $allowance = "Perdiem";
         } else {
             $allowance = "Allowance";
@@ -2518,6 +2531,8 @@ class BusinessTripController extends Controller
                     "jenis_tkt" => $request->jenis_tkt_dalam_kota,
                     "type_tkt" => $request->type_tkt_dalam_kota,
                     "ket_tkt" => $request->ket_tkt_dalam_kota,
+                    "others_dari_tkt" => $request->others_dari_tkt_dalam_kota,
+                    "others_ke_tkt" => $request->others_ke_tkt_dalam_kota,
                 ];
             } else {
                 $ticketFields = [
@@ -2532,6 +2547,8 @@ class BusinessTripController extends Controller
                     "jenis_tkt" => $request->jenis_tkt,
                     "type_tkt" => $request->type_tkt,
                     "ket_tkt" => $request->ket_tkt,
+                    "others_dari_tkt" => $request->others_dari_tkt,
+                    "others_ke_tkt" => $request->others_ke_tkt,
                 ];
             }
 
@@ -2582,8 +2599,15 @@ class BusinessTripController extends Controller
                     // Ensure jk_tkt is included in the data
                     $ticketData["jk_tkt"] = $employee_data->gender ?? null;
                     $ticketData["np_tkt"] = $employee_data->fullname ?? null;
-                    $ticketData["tlp_tkt"] =
-                        $employee_data->personal_mobile_number ?? null;
+                    $ticketData["tlp_tkt"] = $employee_data->personal_mobile_number ?? null;
+
+                    if (!empty($ticketFields["others_dari_tkt"][$key])) {
+                        $ticketData["dari_tkt"] = $ticketFields["others_dari_tkt"][$key];
+                    }
+
+                    if (!empty($ticketFields["others_ke_tkt"][$key])) {
+                        $ticketData["ke_tkt"] = $ticketFields["others_ke_tkt"][$key];
+                    }
 
                     $ticketId = $ticketFields["id_tkt"][$key] ?? null;
                     if ($ticketFields["id_tkt"] === null) {
@@ -2593,6 +2617,7 @@ class BusinessTripController extends Controller
                             $value,
                         )?->id;
                     }
+
                     // Take the ticket out of the list so each one is updated only once
                     $existingTicket = $ticketId
                         ? $existingTickets->pull($ticketId)
@@ -3519,10 +3544,10 @@ class BusinessTripController extends Controller
         $n = BusinessTrip::find($id);
         $userId = Auth::id();
         $employee_data = Employee::where("id", $userId)->first();
-        if (
-            $employee_data->group_company == "Plantations" ||
-            $employee_data->group_company == "KPN Plantations"
-        ) {
+        if (in_array(strtolower($employee_data->group_company), [
+            "plantations",
+            "kpn plantations"
+        ])) {
             $allowance = "Perdiem";
         } else {
             $allowance = "Allowance";
@@ -3797,7 +3822,9 @@ class BusinessTripController extends Controller
                 $entId = $ent->id = (string) Str::uuid();
                 $ent->no_ca = $this->generateNoCa();
 
-                if (strtolower($employee_data->group_company) == "property") {
+                if (in_array(strtolower($employee_data->group_company), [
+                    "property"
+                ])) {
                     $ent->no_declaration = $noDeclaration;
                 }
 
@@ -3997,7 +4024,9 @@ class BusinessTripController extends Controller
                 $caId = $ca->id = (string) Str::uuid();
                 $ca->no_ca = $this->generateNoCa();
 
-                if (strtolower($employee_data->group_company) == "property") {
+                if (in_array(strtolower($employee_data->group_company), [
+                    "property"
+                ])) {
                     $ca->no_declaration = $noDeclaration;
                 }
 
@@ -4311,7 +4340,9 @@ class BusinessTripController extends Controller
                     $ca->user_id = $userId;
                     $caId = $ca->id;
 
-                    if (strtolower($employee_data->group_company) == "property") {
+                    if (in_array(strtolower($employee_data->group_company), [
+                        "property"
+                    ])) {
                         if (empty($ca->no_declaration)) {
                             $ca->no_declaration = $noDeclaration;
                         }
@@ -4570,7 +4601,9 @@ class BusinessTripController extends Controller
                     $ca->user_id = $userId;
                     $caId = $ca->id;
 
-                    if (strtolower($employee_data->group_company) == "property") {
+                    if (in_array(strtolower($employee_data->group_company), [
+                        "property"
+                    ])) {
                         if (empty($ca->no_declaration)) {
                             $ca->no_declaration = $noDeclaration;
                         }
@@ -4779,7 +4812,9 @@ class BusinessTripController extends Controller
                     $ca->total_cost =
                         -1 * (int) str_replace(".", "", $ca->total_real);
 
-                    if (strtolower($employee_data->group_company) == "property") {
+                    if (in_array(strtolower($employee_data->group_company), [
+                        "property"
+                    ])) {
                         if (empty($ca->no_declaration)) {
                             $ca->no_declaration = $noDeclaration;
                         }
@@ -4997,7 +5032,9 @@ class BusinessTripController extends Controller
                     $ca->total_cost =
                         -1 * (int) str_replace(".", "", $ca->total_real);
 
-                    if (strtolower($employee_data->group_company) == "property") {
+                    if (in_array(strtolower($employee_data->group_company), [
+                        "property"
+                    ])) {
                         if (empty($ca->no_declaration)) {
                             $ca->no_declaration = $noDeclaration;
                         }
@@ -5290,7 +5327,9 @@ class BusinessTripController extends Controller
             }
         }
         // Update the status field in the BusinessTrip record
-        if (strtolower($employee_data->group_company) == "property") {
+        if (in_array(strtolower($employee_data->group_company), [
+            "property"
+        ])) {
             $n->update([
                 "no_declaration" => $noDeclaration,
                 "status" => $statusValue,
@@ -6494,10 +6533,10 @@ class BusinessTripController extends Controller
                                     "id",
                                     $user->id,
                                 )->first();
-                                $allowance = in_array(
-                                    $employee_data->group_company,
-                                    ["Plantations", "KPN Plantations"],
-                                )
+                                $allowance = in_array(strtolower($employee_data->group_company), [
+                                    "plantations",
+                                    "kpn plantations"
+                                ])
                                     ? "Perdiem"
                                     : "Allowance";
 
@@ -6561,10 +6600,10 @@ class BusinessTripController extends Controller
                                     "id",
                                     $user->id,
                                 )->first();
-                                $allowance = in_array(
-                                    $employee_data->group_company,
-                                    ["Plantations", "KPN Plantations"],
-                                )
+                                $allowance = in_array(strtolower($employee_data->group_company), [
+                                    "plantations",
+                                    "kpn plantations"
+                                ])
                                     ? "Perdiem"
                                     : "Allowance";
 
@@ -6790,10 +6829,10 @@ class BusinessTripController extends Controller
                                     "id",
                                     $user->id,
                                 )->first();
-                                $allowance = in_array(
-                                    $employee_data->group_company,
-                                    ["Plantations", "KPN Plantations"],
-                                )
+                                $allowance = in_array(strtolower($employee_data->group_company), [
+                                    "plantations",
+                                    "kpn plantations"
+                                ])
                                     ? "Perdiem"
                                     : "Allowance";
 
@@ -6858,10 +6897,10 @@ class BusinessTripController extends Controller
                                     "id",
                                     $user->id,
                                 )->first();
-                                $allowance = in_array(
-                                    $employee_data->group_company,
-                                    ["Plantations", "KPN Plantations"],
-                                )
+                                $allowance = in_array(strtolower($employee_data->group_company), [
+                                    "plantations",
+                                    "kpn plantations"
+                                ])
                                     ? "Perdiem"
                                     : "Allowance";
 
@@ -7106,10 +7145,10 @@ class BusinessTripController extends Controller
                                     "id",
                                     $sppd->user_id,
                                 )->first();
-                                $allowance = in_array(
-                                    $employee_data->group_company,
-                                    ["Plantations", "KPN Plantations"],
-                                )
+                                $allowance = in_array(strtolower($employee_data->group_company), [
+                                    "plantations",
+                                    "kpn plantations"
+                                ])
                                     ? "Perdiem"
                                     : "Allowance";
 
@@ -7173,10 +7212,10 @@ class BusinessTripController extends Controller
                                     "id",
                                     $sppd->user_id,
                                 )->first();
-                                $allowance = in_array(
-                                    $employee_data->group_company,
-                                    ["Plantations", "KPN Plantations"],
-                                )
+                                $allowance = in_array(strtolower($employee_data->group_company), [
+                                    "plantations",
+                                    "kpn plantations"
+                                ])
                                     ? "Perdiem"
                                     : "Allowance";
 
@@ -7401,10 +7440,10 @@ class BusinessTripController extends Controller
                                     "id",
                                     $sppd->user_id,
                                 )->first();
-                                $allowance = in_array(
-                                    $employee_data->group_company,
-                                    ["Plantations", "KPN Plantations"],
-                                )
+                                $allowance = in_array(strtolower($employee_data->group_company), [
+                                    "plantations",
+                                    "kpn plantations"
+                                ])
                                     ? "Perdiem"
                                     : "Allowance";
 
@@ -7483,10 +7522,10 @@ class BusinessTripController extends Controller
                                     "id",
                                     $sppd->user_id,
                                 )->first();
-                                $allowance = in_array(
-                                    $employee_data->group_company,
-                                    ["Plantations", "KPN Plantations"],
-                                )
+                                $allowance = in_array(strtolower($employee_data->group_company), [
+                                    "plantations",
+                                    "kpn plantations"
+                                ])
                                     ? "Perdiem"
                                     : "Allowance";
 
@@ -7734,7 +7773,9 @@ class BusinessTripController extends Controller
         $companies = null;
         $locations = null;
 
-        if (strtolower($employee_data->group_company) == "property") {
+        if (in_array(strtolower($employee_data->group_company), [
+            "property"
+        ])) {
             $companies = Company::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("contribution_level")->get();
             $locations = Location::where("company_name", "like", "%" . $employee_data->group_company . "%")->orderBy("area")->get();
         } else {
@@ -7776,10 +7817,10 @@ class BusinessTripController extends Controller
 
         // dd($employee_data, $companies, $perdiem);
 
-        if (
-            $employee_data->group_company == "Plantations" ||
-            $employee_data->group_company == "KPN Plantations"
-        ) {
+        if (in_array(strtolower($employee_data->group_company), [
+            "plantations",
+            "kpn plantations"
+        ])) {
             $allowance = "Perdiem";
         } else {
             $allowance = "Allowance";
@@ -7796,6 +7837,15 @@ class BusinessTripController extends Controller
         }
 
         $holiday = master_holiday::pluck("tanggal_libur")->toArray();
+        $transportHubs = TransportHub::where("is_active", true);
+
+        if (in_array(strtolower($employee_data->group_company), [
+            "downstream"
+        ])) {
+            $transportHubs = $transportHubs->where("group_company", "Downstream");
+        }
+
+        $transportHubs = $transportHubs->pluck("name");
 
         $parentLink = "Business Travel";
         $link = "Business Travel Request";
@@ -7815,6 +7865,7 @@ class BusinessTripController extends Controller
             "group_company" => $employee_data->group_company,
             "isDisabled" => $isDisabled,
             "holiday" => $holiday,
+            "transport_hubs" =>$transportHubs
         ]);
     }
 
@@ -9197,6 +9248,8 @@ class BusinessTripController extends Controller
                     "type_tkt" => $request->type_tkt_dalam_kota,
                     "ket_tkt" => $request->ket_tkt_dalam_kota,
                     "approval_status" => $statusValue,
+                    "others_dari_tkt" => $request->others_dari_tkt_dalam_kota,
+                    "others_ke_tkt" => $request->others_ke_tkt_dalam_kota,
                 ];
             } else {
                 $ticketData = [
@@ -9212,6 +9265,8 @@ class BusinessTripController extends Controller
                     "ket_tkt" => $request->ket_tkt,
                     "approval_status" => $statusValue,
                     "jns_dinas_tkt" => "Dinas",
+                    "others_dari_tkt" => $request->others_dari_tkt,
+                    "others_ke_tkt" => $request->others_ke_tkt,
                 ];
             }
 
@@ -9255,6 +9310,14 @@ class BusinessTripController extends Controller
                     $tiket->manager_l2_id =
                         $isJobLevel->count() == 1 ? "-" : $managerL2;
                     $tiket->jns_dinas_tkt = "Dinas";
+
+                    if (!empty($ticketData["others_dari_tkt"][$key])) {
+                        $tiket->dari_tkt = $ticketData["others_dari_tkt"][$key];
+                    }
+
+                    if (!empty($ticketData["others_ke_tkt"][$key])) {
+                        $tiket->ke_tkt = $ticketData["others_ke_tkt"][$key];
+                    }
 
                     $tiket->save();
                 }
@@ -10664,10 +10727,10 @@ class BusinessTripController extends Controller
         $userId = $n->user_id;
         $employee_data = Employee::where("id", $n->user_id)->first();
 
-        if (
-            $employee_data->group_company == "Plantations" ||
-            $employee_data->group_company == "KPN Plantations"
-        ) {
+        if (in_array(strtolower($employee_data->group_company), [
+            "plantations",
+            "kpn plantations"
+        ])) {
             $allowance = "Perdiem";
         } else {
             $allowance = "Allowance";
@@ -11891,10 +11954,10 @@ class BusinessTripController extends Controller
             ->first();
         $job_level_number = (int) preg_replace("/[^0-9]/", "", $job_level);
 
-        if (
-            $employee_data->group_company == "Plantations" ||
-            $employee_data->group_company == "KPN Plantations"
-        ) {
+        if (in_array(strtolower($employee_data->group_company), [
+            "plantations",
+            "kpn plantations"
+        ])) {
             $allowance = "Perdiem";
         } else {
             $allowance = "Allowance";
@@ -11993,6 +12056,15 @@ class BusinessTripController extends Controller
         // dd($taksi->toArray());
 
         $holiday = master_holiday::pluck("tanggal_libur")->toArray();
+        $transportHubs = TransportHub::where("is_active", true);
+
+        if (in_array(strtolower($employee_data->group_company), [
+            "downstream"
+        ])) {
+            $transportHubs = $transportHubs->where("group_company", "Downstream");
+        }
+
+        $transportHubs = $transportHubs->pluck("name");
 
         $parentLink = "Business Travel Approval";
         $link = "Approval Details";
@@ -12022,6 +12094,7 @@ class BusinessTripController extends Controller
             "job_level_number" => $job_level_number,
             "messData" => $messData,
             "holiday" => $holiday,
+            "transport_hubs" => $transportHubs
         ]);
     }
 

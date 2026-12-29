@@ -22,7 +22,10 @@
                 <div class="modal-footer">
                     <a href="{{ route('download-template') }}" class="btn btn-primary">Download Template</a>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Import</button>
+                    <button type="submit" class="btn btn-primary" id="importExcelHealtCoverageBtnImport">
+                        <span id="importExcelHealtCoverageBtnText">Import</span>
+                        <span id="importExcelHealtCoverageBtnLoading" class="spinner-border spinner-border-sm ms-1" role="status" aria-hidden="true" style="display: none;"></span>
+                    </button>
                 </div>
             </div>
         </form>
@@ -319,6 +322,31 @@
             var isNegative = parseFloat(value) < 0;
             var absValue = Math.abs(parseFloat(value) || 0).toString();
             return (isNegative ? '-' : '') + absValue.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        }
+    });
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const form = document.querySelector(
+            '#importExcelHealtCoverage form'
+        );
+
+        const btnImport = document.getElementById('importExcelHealtCoverageBtnImport');
+        const importText = document.getElementById('importExcelHealtCoverageBtnText');
+        const importLoading = document.getElementById('importExcelHealtCoverageBtnLoading');
+
+        if (form) {
+            form.addEventListener('submit', function (e) {
+                if (btnImport.disabled) {
+                    e.preventDefault();
+                    return;
+                }
+
+                btnImport.disabled = true;
+                importText.textContent = 'Importing...';
+                importLoading.style.display = 'inline-block';
+            });
         }
     });
 </script>

@@ -52,6 +52,11 @@ class HealthCoverage extends Model
         'doc_received_at',
         'is_revise',
         'revise_info',
+        'employee_covered_amount',
+        'company_covered_amount',
+        'elog_medical_type',
+        'elog_vendor',
+        'billing_type',
         'plafond_amount_before'
     ];
 
