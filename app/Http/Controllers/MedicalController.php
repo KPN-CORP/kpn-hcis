@@ -16,6 +16,8 @@ use App\Models\CATransaction;
 use App\Models\BusinessTrip;
 use App\Models\Hotel;
 use App\Models\Tiket;
+use App\Services\ELogService;
+use App\Jobs\ELogInsertFirstReceiptJob;
 use App\Models\MedicalType;
 use App\Models\MedicalHospital;
 use App\Mail\MedicalOverPlafondNotification;
@@ -36,6 +38,7 @@ use App\Exports\MedicalDetailExport;
 use App\Mail\MedicalNotification;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Http\Client\ConnectionException;
+use App\Jobs\MedicalPaidDateSyncJob;
 use Barryvdh\DomPDF\Facade\Pdf as PDF;
 
 class MedicalController extends Controller
@@ -87,6 +90,7 @@ class MedicalController extends Controller
             "verif_by",
             "balance_verif",
             "approved_by",
+            DB::raw("DATE_FORMAT(paid_date, '%Y-%m-%d') as paid_date"),
             "doc_status",
             DB::raw(
                 'SUM(CASE WHEN medical_type = "Maternity" THEN balance ELSE 0 END) as maternity_total',
@@ -186,40 +190,7 @@ class MedicalController extends Controller
                 $item->formatted_paid_date = Carbon::parse($item->paid_date)->format('Y-m-d');
             }
 
-            return $item;
-        });
-
-        $url =
-            "https://dsmprd-gm.gamasap.com:44300/sap/opu/odata/sap/ZCDS_MED_CLAIM_CDS/ZCDS_MED_CLAIM";
-
-        $filter = "\$filter=(NIK%20eq%20%27{$employee_id}%27)";
-        $params = "?$filter&\$format=json";
-
-        try {
-            $response = Http::withBasicAuth("GPFN-FICOFM", "Kpn@2023")
-                ->timeout(2)
-                ->connectTimeout(1)
-                ->withHeaders([
-                    "Accept" => "application/json",
-                ])
-                ->get($url . $params);
-        } catch (ConnectionException $e) {
-            $response = null;
-        }
-
-        $results = [];
-
-        if ($response && $response->successful()) {
-            $data = $response->json();
-            $results = $data["d"]["results"] ?? [];
-        }
-
-        $sapIndex = collect($results)->keyBy("Hcis_Id");
-
-        $medical->transform(function ($item) use ($sapIndex) {
-            $sapData = $sapIndex->get($item->no_medic);
-
-            $item->paid_date = $sapData["Paid_date"] ?? null;
+            MedicalPaidDateSyncJob::dispatch($usageId);
 
             return $item;
         });
@@ -2253,8 +2224,11 @@ class MedicalController extends Controller
                 $medical->no_medic,
             )->get();
 
+            $coverageID = null;
+
             // Loop through each health coverage record and update accordingly
             foreach ($healthCoverages as $coverage) {
+                $coverageID = $coverage->usage_id;
                 $medicalType = $coverage->medical_type;
                 $balanceVerif = $coverage->balance_verif;
                 $companyCoveredAmount = $coverage->company_covered_amount;
@@ -2317,6 +2291,10 @@ class MedicalController extends Controller
                     "revise_info" => null,
                     "plafond_amount_before" => $plafondAmountBefore,
                 ]);
+            }
+
+            if ($coverageID && !empty($coverageID)) {
+                ELogInsertFirstReceiptJob::dispatch($coverageID);
             }
 
             return redirect()

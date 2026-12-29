@@ -21,6 +21,7 @@ use App\Mail\MedicalNotification;
 use App\Mail\MedicalOverPlafondNotification;
 use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Facades\Excel;
+use App\Jobs\ELogInsertFirstReceiptJob;
 
 class ImportHealthCoverage implements ToModel, WithMultipleSheets
 {
@@ -244,6 +245,8 @@ class ImportHealthCoverage implements ToModel, WithMultipleSheets
             "approved_by" => $employee->employee_id,
             "created_at" => now(),
             "approved_at" => now(),
+            "doc_status" => "Reimbursement Approved",
+            "doc_status_previous" => "Reimbursement Approved",
             "employee_covered_amount" => $employeeCoveredAmount,
             "company_covered_amount" => $companyCoveredAmount,
             "billing_type" => $billingType
@@ -396,5 +399,9 @@ class ImportHealthCoverage implements ToModel, WithMultipleSheets
     private function calculateBalance(HealthCoverage $healthCoverage)
     {
         $healthCoverage->save();
+
+        if ($healthCoverage->status == "Done" || $healthCoverage->doc_status == "Reimbursement Approved") {
+            ELogInsertFirstReceiptJob::dispatch($healthCoverage->usage_id);
+        }
     }
 }
