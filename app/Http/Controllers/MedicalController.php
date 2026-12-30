@@ -16,13 +16,13 @@ use App\Models\CATransaction;
 use App\Models\BusinessTrip;
 use App\Models\Hotel;
 use App\Models\Tiket;
+use App\Services\ELogService;
+use App\Jobs\ELogInsertFirstReceiptJob;
 use App\Models\MedicalType;
 use App\Models\MedicalHospital;
 use App\Mail\MedicalOverPlafondNotification;
 // use App\Models\ELogFirstReceipt;
 // use App\Helpers\ELog as ELogHelper;
-use App\Services\ELogService;
-use App\Jobs\ELogInsertFirstReceiptJob;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Carbon\Carbon;
@@ -38,8 +38,8 @@ use App\Exports\MedicalDetailExport;
 use App\Mail\MedicalNotification;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Http\Client\ConnectionException;
-use Barryvdh\DomPDF\Facade\Pdf as PDF;
 use App\Jobs\MedicalPaidDateSyncJob;
+use Barryvdh\DomPDF\Facade\Pdf as PDF;
 
 class MedicalController extends Controller
 {
@@ -106,7 +106,8 @@ class MedicalController extends Controller
             ),
             "status",
             DB::raw("MAX(created_at) as latest_created_at"),
-            "is_revise"
+            "is_revise",
+            "paid_date"
         )
             ->where("employee_id", $employee_id)
             ->groupBy(
@@ -183,6 +184,11 @@ class MedicalController extends Controller
                 ->value("usage_id");
 
             $item->usage_id = $usageId;
+            $item->formatted_paid_date = "-";
+
+            if ($item->paid_date && !empty($item->paid_date)) {
+                $item->formatted_paid_date = Carbon::parse($item->paid_date)->format('Y-m-d');
+            }
 
             MedicalPaidDateSyncJob::dispatch($usageId);
 
@@ -1140,7 +1146,7 @@ class MedicalController extends Controller
             if ($md && strtolower($medical_type) == strtolower($md->medical_type)) {
                 $medical_balance = $md->balance_verif && !empty($md->balance_verif) ? $md->balance_verif : $md->balance;
                 $medical_plan = $medical_plans[$medical_type];
-                $medical_plafond_balance = $medical_plan[0]->balance;
+                $medical_plafond_balance = $md->plafond_amount_before ?? $medical_plan[0]->balance;
                 $medical_closing_plafond_balance = $medical_plafond_balance - $medical_balance;
                 $medical_opening_balance_plafond += $medical_plafond_balance;
                 $medical_total_current_claim += $medical_balance;
@@ -1557,7 +1563,7 @@ class MedicalController extends Controller
                 $existingCoverageEmployee = Employee::where("employee_id", $existingCoverage->employee_id)->first();
                 if (!$existingCoverageEmployee) {
                     return redirect()
-                        ->route("medical")
+                        ->route("medical.confirmation")
                         ->with("error", "Employee data not found");
                 }
 
@@ -1583,6 +1589,30 @@ class MedicalController extends Controller
                     $docReceivedAt = Carbon::now();
                 }
 
+                $medicalPlanAmountBefore = $medical_plan->balance;
+
+                if (in_array(strtolower($existingCoverageEmployee->group_company), [
+                    "downstream",
+                    "plantations",
+                    "kpn plantations"
+                ])) {
+                    $deductionCost = $verif_cost;
+
+                    if ($companyCoveredAmount !== null) {
+                        $deductionCost = $companyCoveredAmount;
+                    }
+
+                    if (($deductionCost > $medical_plan->balance) || $medical_plan->balance <= 0) {
+                        return redirect()
+                            ->route("medical.confirmation")
+                            ->with("error", "Medical plafond exceded");
+                    }
+
+                    $medical_plan->balance -= $deductionCost;
+
+                    $medical_plan->save();
+                }
+
                 $existingCoverage->update([
                     "balance_verif" => $verif_cost,
                     "verif_by" => $employee_id,
@@ -1596,7 +1626,8 @@ class MedicalController extends Controller
                     "is_revise" => false,
                     "revise_info" => null,
                     "employee_covered_amount" => $employeeCoveredAmount,
-                    "company_covered_amount" => $companyCoveredAmount
+                    "company_covered_amount" => $companyCoveredAmount,
+                    "plafond_amount_before" => $medicalPlanAmountBefore
                 ]);
                 if ($medical_plan->balance < $verif_cost) {
                     $old_balance_total =
@@ -1607,28 +1638,6 @@ class MedicalController extends Controller
                     $existingCoverage->update([
                         "balance_uncoverage" => $balance_diff_formatted,
                     ]);
-                }
-
-                if (in_array(strtolower($existingCoverageEmployee->group_company), [
-                    "downstream",
-                    "plantations",
-                    "kpn plantations"
-                ])) {
-                    $deductionCost = $verif_cost;
-
-                    if ($companyCoveredAmount !== null) {
-                        $deductionCost = $companyCoveredAmount;
-                    }
-
-                    if ($deductionCost > $medical_plan->balance) {
-                        return redirect()
-                            ->route("medical")
-                            ->with("error", "Medical plafond exceded");
-                    }
-
-                    $medical_plan->balance -= $deductionCost;
-
-                    $medical_plan->save();
                 }
             } else {
                 Log::info(
@@ -2160,6 +2169,8 @@ class MedicalController extends Controller
             "balance_bpjs",
             "medical_type",
         );
+        $balanceEmployeeCoveredMapping = $medicGroup->pluck("employee_covered_amount", "medical_type");
+        $balanceCompanyCoveredMapping = $medicGroup->pluck("company_covered_amount", "medical_type");
         $selectedDisease = $medic->disease;
 
         // Fetch related data as before
@@ -2188,6 +2199,8 @@ class MedicalController extends Controller
                 "selectedMedicalTypes",
                 "balanceData",
                 "balanceBPJSMapping",
+                "balanceEmployeeCoveredMapping",
+                "balanceCompanyCoveredMapping"
             ),
         );
     }
@@ -2213,6 +2226,39 @@ class MedicalController extends Controller
 
             // Loop through each health coverage record and update accordingly
             foreach ($healthCoverages as $coverage) {
+                $employeeId = $coverage->employee_id;
+                $medicalType = $coverage->medical_type;
+                $period = $coverage->period;
+                $balance = $coverage->balance;
+                $balanceVerif = $coverage->balance_verif;
+                $companyCoveredAmount = $coverage->company_covered_amount;
+                $plafondRefundAmount = 0;
+
+                $employee = Employee::where("employee_id", $employeeId)->first();
+                if (!$employee) {
+                    return redirect()
+                        ->route("medical.approval")
+                        ->with("error", "Employee data not found.");
+                }
+
+                $healthPlan = HealthPlan::where("employee_id", $employeeId)
+                    ->where("medical_type", $medicalType)
+                    ->where("period", $period)
+                    ->first();
+                if (!$healthPlan) {
+                    return redirect()
+                        ->route("medical.approval")
+                        ->with("error", "Medical Plafond data not found.");
+                }
+
+                if ($companyCoveredAmount !== null) {
+                    $plafondRefundAmount = $companyCoveredAmount;
+                } else if ($balanceVerif !== null) {
+                    $plafondRefundAmount = $balanceVerif;
+                } else if ($balance !== null) {
+                    $plafondRefundAmount = $balance;
+                }
+
                 // Update the health coverage record to reflect rejection
                 $coverage->update([
                     "status" => $statusValue,
@@ -2224,6 +2270,16 @@ class MedicalController extends Controller
                     "is_revise" => false,
                     "revise_info" => null,
                 ]);
+
+                if (in_array(strtolower($employee->group_company), [
+                    "downstream",
+                    "plantations",
+                    "kpn plantations"
+                ])) {
+                    $healthPlan->balance += $plafondRefundAmount;
+
+                    $healthPlan->save();
+                }
             }
 
             return redirect()
@@ -2241,29 +2297,32 @@ class MedicalController extends Controller
                 $medical->no_medic,
             )->get();
 
+            $coverageID = null;
+
             // Loop through each health coverage record and update accordingly
             foreach ($healthCoverages as $coverage) {
+                $coverageID = $coverage->usage_id;
                 $medicalType = $coverage->medical_type;
                 $balanceVerif = $coverage->balance_verif;
                 $companyCoveredAmount = $coverage->company_covered_amount;
                 $employeeId = $coverage->employee_id;
                 $date = Carbon::parse($request->date);
-                $period = $date->year;
+                $period = $coverage->period;
 
                 $employee = Employee::where("employee_id", $employeeId)->first();
                 if (!$employee) {
                     return redirect()
-                        ->route("medical")
+                        ->route("medical.approval")
                         ->with("error", "Employee data not found.");
                 }
 
                 $healthPlan = HealthPlan::where("employee_id", $employeeId)
                     ->where("medical_type", $medicalType)
-                    ->where("period", $coverage->period) //$period
+                    ->where("period", $period)
                     ->first();
                 if (!$healthPlan) {
                     return redirect()
-                        ->route("medical")
+                        ->route("medical.approval")
                         ->with("error", "Medical Plafond data not found.");
                 }
 
@@ -2285,9 +2344,14 @@ class MedicalController extends Controller
                     //     $healthPlan->balance -= $balanceVerif;
                     // }
                 } else {
-                    $healthPlan->balance -= $balanceVerif;
+                    $plafondAmountBefore = null;
 
-                    $healthPlan->save();
+                    if ($healthPlan) {
+                        $plafondAmountBefore = $healthPlan->balance;
+                        $healthPlan->balance -= $balanceVerif;
+
+                        $healthPlan->save();
+                    }
                 }
 
                 $coverage->update([
@@ -2298,9 +2362,12 @@ class MedicalController extends Controller
                     "approved_at" => now(),
                     "is_revise" => false,
                     "revise_info" => null,
+                    "plafond_amount_before" => $plafondAmountBefore,
                 ]);
+            }
 
-                ELogInsertFirstReceiptJob::dispatch($coverage->usage_id);
+            if ($coverageID && !empty($coverageID)) {
+                ELogInsertFirstReceiptJob::dispatch($coverageID);
             }
 
             return redirect()
@@ -4374,11 +4441,13 @@ class MedicalController extends Controller
                     );
             }
         } catch (\App\Exceptions\ImportDataInvalidException $e) {
+            Log::error($e);
             // Catch custom exception and redirect back with error message
             return redirect()
                 ->back()
                 ->withErrors(["import_error" => $e->getMessage()]);
         } catch (\Exception $e) {
+            Log::error($e);
             // Catch any other unexpected exceptions and redirect with a generic error message
             return redirect()
                 ->back()
