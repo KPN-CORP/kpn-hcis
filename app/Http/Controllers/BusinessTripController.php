@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use Exception;
-use App\Exports\BusinessTripExport;
+use App\Exports\BusinessTripMultipleExport;
 use App\Exports\UsersExport;
 use App\Models\BTApproval;
 use App\Models\BusinessTrip;
@@ -10705,6 +10705,10 @@ class BusinessTripController extends Controller
         // Initialize query builders
         $query = BusinessTrip::query();
         $queryCA = CATransaction::query();
+        $queryHotel = Hotel::query();
+        $queryMess = Mess::query();
+        $queryTicket = Tiket::query();
+        $queryTaxi = Taksi::query();
 
         // Apply filters if both dates are present
         if ($startDate && $endDate) {
@@ -10730,11 +10734,16 @@ class BusinessTripController extends Controller
         $noSppds = $businessTrips->pluck("no_sppd")->unique();
 
         // Fetch CA data where no_sppd matches the filtered BusinessTrip records
-        $caData = $queryCA->whereIn("no_sppd", $noSppds)->get();
+        $caData = $queryCA->whereIn("no_sppd", $noSppds)->orderBy("no_sppd", "desc")->get();
+
+        $hotelData = $queryHotel->whereIn("no_sppd", $noSppds)->orderBy("no_sppd", "desc")->get();
+        $messData = $queryMess->whereIn("no_sppd", $noSppds)->orderBy("no_sppd", "desc")->get();
+        $ticketData = $queryTicket->whereIn("no_sppd", $noSppds)->orderBy("no_sppd", "desc")->get();
+        $taxiData = $queryTaxi->whereIn("no_sppd", $noSppds)->orderBy("no_sppd", "desc")->get();
 
         // Pass the filtered data to the export class
         return Excel::download(
-            new BusinessTripExport($businessTrips, $caData),
+            new BusinessTripMultipleExport($businessTrips, $caData, null, $hotelData, $messData, $ticketData, $taxiData),
             "Data_Perjalanan_Dinas.xlsx",
         );
     }
@@ -11089,7 +11098,8 @@ class BusinessTripController extends Controller
      */
     public function admin(Request $request)
     {
-        $user = Auth::user();
+        $userID = Auth::user()->id;
+        $employeeData = Employee::where("id", $userID)->first();
 
         // $query = BusinessTrip::whereNotIn("status", [
         //     "Draft",
@@ -11151,44 +11161,20 @@ class BusinessTripController extends Controller
             });
         }
 
-        // $sppd = $query->get();
+        $groupCompany = $employeeData?->group_company ?? "";
+        $companies = null;
+        $locations = null;
 
-        // // Collect all SPPD numbers from the BusinessTrip instances
-        // $sppdNos = $sppd->pluck('no_sppd');
-        // $btIds = $sppd->pluck('id');
+        if (in_array(strtolower($groupCompany), [
+            "property"
+        ])) {
+            $companies = Company::where("company_name", "like", "%" . $groupCompany . "%")->orderBy("contribution_level")->get();
+            $locations = Location::where("company_name", "like", "%" . $groupCompany . "%")->orderBy("area")->get();
+        } else {
+            $companies = Company::orderBy("contribution_level")->get();
+            $locations = Location::orderBy("area")->get();
+        }
 
-        // $btApprovals = BTApproval::whereIn('bt_id', $btIds)
-        //     ->where(function ($query) {
-        //         $query->where('approval_status', 'Rejected')
-        //             ->orWhere('approval_status', 'Declaration Rejected');
-        //     })
-        //     ->get();
-
-        // $btApprovals = $btApprovals->keyBy('bt_id');
-        // // dd($btApprovals);
-        // // Log::info('BT Approvals:', $btApprovals->toArray());
-
-        // $btApproved = BTApproval::whereIn('bt_id', $btIds)->get();
-
-        // // dd($btIds, $btApproved);
-
-        // $employeeIds = $sppd->pluck('user_id')->unique();
-        // $employees = Employee::whereIn('id', $employeeIds)->get()->keyBy('id');
-        // $employeeName = Employee::pluck('fullname', 'employee_id');
-
-        // // Related data
-        // $caTransactions = ca_transaction::whereIn('no_sppd', $sppdNos)
-        //     ->whereNull('deleted_at')
-        //     ->get()
-        //     ->groupBy('no_sppd');
-        // $tickets = Tiket::whereIn('no_sppd', $sppdNos)->get()->groupBy('no_sppd');
-        // $hotel = Hotel::whereIn('no_sppd', $sppdNos)->get()->groupBy('no_sppd');
-        // $mess = Mess::whereIn('no_sppd', $sppdNos)->get()->groupBy('no_sppd');
-        // $taksi = Taksi::whereIn('no_sppd', $sppdNos)->get()->keyBy('no_sppd');
-        // $managerL1Names = Employee::whereIn('employee_id', $sppd->pluck('manager_l1_id'))->pluck('fullname', 'employee_id');
-        // $managerL2Names = Employee::whereIn('employee_id', $sppd->pluck('manager_l2_id'))->pluck('fullname', 'employee_id');
-
-        // Yg di atas di coment semua biar dia harus ngefilter dulu baru muncul data di admin
         $sppd = [];
         $sppdNos = [];
         $btIds = [];
@@ -11221,6 +11207,9 @@ class BusinessTripController extends Controller
      */
     public function filterDateAdmin(Request $request)
     {
+        $userID = Auth::user()->id;
+        $employeeData = Employee::where("id", $userID)->first();
+
         session(["previous_url" => request()->fullUrl()]);
 
         return view(
@@ -12733,14 +12722,40 @@ class BusinessTripController extends Controller
 
     public function exportExcel(Request $request)
     {
+        $userID = Auth::user()->id;
+        $employeeData = Employee::where("id", $userID)->first();
+
+        $groupCompany = $employeeData?->group_company ?? "";
+        $locations = null;
+
+        if (in_array(strtolower($groupCompany), [
+            "property"
+        ])) {
+            $locations = Location::where("company_name", "like", "%" . $groupCompany . "%")->orderBy("area")->get();
+        } else {
+            $locations = Location::orderBy("area")->get();
+        }
+
+        $excludedLocationForOthers = [];
+
+        foreach ($locations as $location) {
+            $excludedLocationForOthers[] = $location->area;
+        }
+
         // Retrieve query parameters
         $startDate = $request->query("start-date");
         $endDate = $request->query("end-date");
+        $filterDestination = $request->query("destination", "");
+        $filterCompanyCode = $request->query("company_code", "");
 
         // Initialize query builders
         $query = BusinessTrip::query();
         $queryCA = CATransaction::query();
         $queryBtApproval = BTApproval::query();
+        $queryHotel = Hotel::query();
+        $queryMess = Mess::query();
+        $queryTicket = Tiket::query();
+        $queryTaxi = Taksi::query();
 
         $permissionCompanies = $this->permissionCompanies;
         $permissionGroupCompanies = $this->permissionGroupCompanies;
@@ -12762,6 +12777,18 @@ class BusinessTripController extends Controller
             $query->whereBetween("mulai", [$startDate, $endDate]);
         }
 
+        if (!empty($filterDestination)) {
+            if (strtolower($filterDestination) == "others") {
+                $query->whereNotIn("tujuan", $excludedLocationForOthers);
+            } else {
+                $query->where("tujuan", $filterDestination);
+            }
+        }
+
+        if (!empty($filterCompanyCode)) {
+            $query->where("bb_perusahaan", $filterCompanyCode);
+        }
+
         // Exclude drafts
         $query->where(function ($subQuery) {
             $subQuery
@@ -12778,12 +12805,17 @@ class BusinessTripController extends Controller
         $idBt = $businessTrips->pluck("id")->unique();
 
         // Fetch CA data where no_sppd matches the filtered BusinessTrip records
-        $caData = $queryCA->whereIn("no_sppd", $noSppds)->get();
+        $caData = $queryCA->whereIn("no_sppd", $noSppds)->orderBy("no_sppd", "desc")->get();
         $btApprovalData = $queryBtApproval->whereIn("bt_id", $idBt)->get();
+
+        $hotelData = $queryHotel->whereIn("no_sppd", $noSppds)->orderBy("no_sppd", "desc")->get();
+        $messData = $queryMess->whereIn("no_sppd", $noSppds)->orderBy("no_sppd", "desc")->get();
+        $ticketData = $queryTicket->whereIn("no_sppd", $noSppds)->orderBy("no_sppd", "desc")->get();
+        $taxiData = $queryTaxi->whereIn("no_sppd", $noSppds)->orderBy("no_sppd", "desc")->get();
 
         // Pass the filtered data to the export class
         return Excel::download(
-            new BusinessTripExport($businessTrips, $caData, $btApprovalData),
+            new BusinessTripMultipleExport($businessTrips, $caData, $btApprovalData, $hotelData, $messData, $ticketData, $taxiData),
             "Data_Perjalanan_Dinas.xlsx",
         );
     }
