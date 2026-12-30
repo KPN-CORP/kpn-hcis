@@ -59,6 +59,10 @@ class Employee extends Model
         'bank_name',
         'bank_account_number',
         'bank_account_name',
+        'cost_center',
+        'cost_center_code',
+        'bank_account_name_payroll',
+        'wrong_cost_center_email_sent_date',
         'direct_reportees_employee_id',
         'old_employee_id_(rehired)',
         'is_eligible_for_hometrip'
