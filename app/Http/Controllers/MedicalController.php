@@ -16,13 +16,13 @@ use App\Models\CATransaction;
 use App\Models\BusinessTrip;
 use App\Models\Hotel;
 use App\Models\Tiket;
+use App\Services\ELogService;
+use App\Jobs\ELogInsertFirstReceiptJob;
 use App\Models\MedicalType;
 use App\Models\MedicalHospital;
 use App\Mail\MedicalOverPlafondNotification;
 // use App\Models\ELogFirstReceipt;
 // use App\Helpers\ELog as ELogHelper;
-use App\Services\ELogService;
-use App\Jobs\ELogInsertFirstReceiptJob;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Carbon\Carbon;
@@ -38,8 +38,8 @@ use App\Exports\MedicalDetailExport;
 use App\Mail\MedicalNotification;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Http\Client\ConnectionException;
-use Barryvdh\DomPDF\Facade\Pdf as PDF;
 use App\Jobs\MedicalPaidDateSyncJob;
+use Barryvdh\DomPDF\Facade\Pdf as PDF;
 
 class MedicalController extends Controller
 {
@@ -2355,9 +2355,14 @@ class MedicalController extends Controller
                     //     $healthPlan->balance -= $balanceVerif;
                     // }
                 } else {
-                    $healthPlan->balance -= $balanceVerif;
+                    $plafondAmountBefore = null;
 
-                    $healthPlan->save();
+                    if ($healthPlan) {
+                        $plafondAmountBefore = $healthPlan->balance;
+                        $healthPlan->balance -= $balanceVerif;
+
+                        $healthPlan->save();
+                    }
                 }
 
                 $coverage->update([
@@ -2367,7 +2372,8 @@ class MedicalController extends Controller
                     "approved_by" => $employee_id,
                     "approved_at" => now(),
                     "is_revise" => false,
-                    "revise_info" => null
+                    "revise_info" => null,
+                    "plafond_amount_before" => $plafondAmountBefore,
                 ]);
             }
 

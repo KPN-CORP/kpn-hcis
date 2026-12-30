@@ -245,11 +245,11 @@ class ImportHealthCoverage implements ToModel, WithMultipleSheets
             "approved_by" => $employee->employee_id,
             "created_at" => now(),
             "approved_at" => now(),
+            "doc_status" => "Reimbursement Approved",
+            "doc_status_previous" => "Reimbursement Approved",
             "employee_covered_amount" => $employeeCoveredAmount,
             "company_covered_amount" => $companyCoveredAmount,
-            "billing_type" => $billingType,
-            "doc_status" => "Reimbursement Approved",
-            "doc_status_previous" => "Reimbursement Approved"
+            "billing_type" => $billingType
         ]);
 
         $this->batchRecords[] = $healthCoverage;
