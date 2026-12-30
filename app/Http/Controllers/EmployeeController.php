@@ -205,10 +205,15 @@ class EmployeeController extends Controller
                             'bank_account_number' => $employee['bank_account'],
                             'bank_account_name' => $employee['nama_pemilik_rekening'],
                             'users_id' => $employee['user_unique_id'],
+                            'cost_center' => $employee['cost_center'],
+                            'cost_center_code' => $employee['cost_center_code'],
                             'direct_reportees_employee_id' => $employee['direct_reportees_employee_id'] ?? null,
                             'old_employee_id_(rehired)' => $employee['old_employee_id_(rehired)'] ?? null,
-                            'cost_center' => $employee['cost_center'],
-                            'cost_center_code' => $employee['cost_center_code']
+                            'is_eligible_for_hometrip' =>
+                                isset($employee['benefit_in_kind_-_home_trip']) &&
+                                trim($employee['benefit_in_kind_-_home_trip']) !== ''
+                                    ? strtolower(trim($employee['benefit_in_kind_-_home_trip'])) === 'yes'
+                                    : null,
                         ]
                     );
 
@@ -348,10 +353,15 @@ class EmployeeController extends Controller
                             'bank_account_number' => $employee['bank_account'],
                             'bank_account_name' => $employee['nama_pemilik_rekening'],
                             'users_id' => $employee['user_unique_id'],
+                            'cost_center' => $employee['cost_center'],
+                            'cost_center_code' => $employee['cost_center_code'],
                             'direct_reportees_employee_id' => $employee['direct_reportees_employee_id'] ?? null,
                             'old_employee_id_(rehired)' => $employee['old_employee_id_(rehired)'] ?? null,
-                            'cost_center' => $employee['cost_center'],
-                            'cost_center_code' => $employee['cost_center_code']
+                            'is_eligible_for_hometrip' =>
+                                isset($employee['benefit_in_kind_-_home_trip']) &&
+                                trim($employee['benefit_in_kind_-_home_trip']) !== ''
+                                    ? strtolower(trim($employee['benefit_in_kind_-_home_trip'])) === 'yes'
+                                    : null,
                         ]
                     );
 

@@ -10,6 +10,7 @@ use App\Models\Employee;
 use App\Models\MasterPlafond;
 use App\Models\MedicalHospital;
 use Maatwebsite\Excel\Concerns\ToModel;
+use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Jobs\ELogInsertFirstReceiptJob;
 
-class ImportHealthCoverage implements ToModel
+class ImportHealthCoverage implements ToModel, WithMultipleSheets
 {
     private $batchRecords = [];
     private $failedRows = [];
@@ -39,6 +40,13 @@ class ImportHealthCoverage implements ToModel
         $imagePath = public_path("images/kop.jpg");
         $imageContent = file_get_contents($imagePath);
         $this->base64Image = "data:image/png;base64," . base64_encode($imageContent);
+    }
+
+    public function sheets(): array
+    {
+        return [
+            0 => $this,
+        ];
     }
 
     public function generateNoMedic()
@@ -237,11 +245,11 @@ class ImportHealthCoverage implements ToModel
             "approved_by" => $employee->employee_id,
             "created_at" => now(),
             "approved_at" => now(),
+            "doc_status" => "Reimbursement Approved",
+            "doc_status_previous" => "Reimbursement Approved",
             "employee_covered_amount" => $employeeCoveredAmount,
             "company_covered_amount" => $companyCoveredAmount,
-            "billing_type" => $billingType,
-            "doc_status" => "Reimbursement Approved",
-            "doc_status_previous" => "Reimbursement Approved"
+            "billing_type" => $billingType
         ]);
 
         $this->batchRecords[] = $healthCoverage;
@@ -271,6 +279,10 @@ class ImportHealthCoverage implements ToModel
                 }
 
                 $healthCoverage->elog_medical_type = $healthCoverage->billing_type;
+            }
+
+            if ($healthCoverage->billing_type == "Reimbursement") {
+                $healthCoverage->elog_vendor = "SMEDICAL";
             }
 
             $this->performCalculations($healthCoverage); // Perhitungan hanya dilakukan di sini
@@ -334,6 +346,7 @@ class ImportHealthCoverage implements ToModel
         }
 
         $initialBalance = $healthPlan->balance;
+        $healthCoverage->plafond_amount_before = $initialBalance;
         $healthPlanBalance = $initialBalance - $healthCoverage->balance;
 
         if ($initialBalance >= 0 && $healthCoverage->balance > $initialBalance) {

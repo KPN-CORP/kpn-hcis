@@ -59,11 +59,13 @@ class Employee extends Model
         'bank_name',
         'bank_account_number',
         'bank_account_name',
-        'direct_reportees_employee_id',
-        'old_employee_id_(rehired)',
         'cost_center',
         'cost_center_code',
-        'bank_account_name_payroll'
+        'bank_account_name_payroll',
+        'wrong_cost_center_email_sent_date',
+        'direct_reportees_employee_id',
+        'old_employee_id_(rehired)',
+        'is_eligible_for_hometrip'
     ];
 
     protected $keyType = 'string';
@@ -93,6 +95,31 @@ class Employee extends Model
         } catch (\Exception $e) {
             abort(404);
         }
+    }
+
+    /**
+     * Employees who have not left. deleted_at holds the exit date from Darwinbox;
+     * this model does not use SoftDeletes, so it has to be filtered explicitly.
+     */
+    public function scopeActive($query)
+    {
+        return $query->whereNull('deleted_at');
+    }
+
+    /**
+     * Rehired employees have several rows with the same KTP: prefer the active one,
+     * then the most recent.
+     */
+    public static function findByKtp($ktp)
+    {
+        if (empty($ktp)) {
+            return null;
+        }
+
+        return self::where('ktp', $ktp)
+            ->orderByRaw('deleted_at IS NULL DESC')
+            ->orderByDesc('date_of_joining')
+            ->first();
     }
 
     public function user()
