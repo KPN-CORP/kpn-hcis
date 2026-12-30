@@ -325,6 +325,28 @@ class ImportHealthCoverage implements ToModel, WithMultipleSheets
             return;
         }
 
+        // DON'T SET THE STATUS TO DONE RIGHT AFTER IMPORT
+        //
+        //
+
+        if ($employee) {
+            if (in_array(strtolower($employee->group_company), [
+                "plantations",
+                "kpn plantations",
+                "kpn corporation",
+                "downstream",
+                "property",
+                "cement"
+            ])) {
+                $healthCoverage->status = "Pending";
+                $healthCoverage->doc_status = "Claim Verified";
+            }
+        }
+
+        //
+        //
+        //
+
         $healthPlan = HealthPlan::where("employee_id", $employee->employee_id)
             ->where("medical_type", $healthCoverage->medical_type)
             ->where("period", $healthCoverage->period)

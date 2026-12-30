@@ -191,6 +191,38 @@ class ELogService {
             }
         }
 
+        // IF NOT DWS THEN DON'T SEND TO ELOG
+        //
+        //
+
+        if ($employeeData) {
+            if (in_array(strtolower($employeeData->group_company), [
+                "plantations",
+                "kpn plantations"
+            ])) {
+                foreach ($medicalDataList as $row) {
+                    $row->elog_insert_first_receipt_sync_date = "0001-01-01 00:00:00";
+                    $row->doc_status_previous = $row->doc_status;
+                    $row->doc_status = "Done";
+
+                    $row->save();
+                }
+
+                return [
+                    'status' => true,
+                    'message'  => "success",
+                    'data'    => [
+                        'skipped' => true
+                    ],
+                    'error'   => null,
+                ];
+            }
+        }
+
+        //
+        //
+        //
+
         $medicalPlanList = HealthPlanModel::where("employee_id", $employeeID)
             ->where("period", $period)
             ->whereIn("medical_type", $medicalTypes)
@@ -323,7 +355,7 @@ class ELogService {
 
         $httpClient = app(HttpClient::class);
 
-        $httpRes = $httpClient->getJSON($this->apiBaseUrl . "/last-status", $payload, [
+        $httpRes = $httpClient->getJSON($this->apiBaseUrl . "/last-status", [], [
             "Authorization" => "Bearer " . $accessToken
         ]);
         if (!$httpRes["status"]) {
@@ -358,7 +390,7 @@ class ELogService {
 
         $httpClient = app(HttpClient::class);
 
-        $httpRes = $httpClient->getJSON($this->apiBaseUrl . "/last-status?no_receipt_doc=" . $noReceiptDoc, $payload, [
+        $httpRes = $httpClient->getJSON($this->apiBaseUrl . "/last-status?no_receipt_doc=" . $noReceiptDoc, [], [
             "Authorization" => "Bearer " . $accessToken
         ]);
         if (!$httpRes["status"]) {
@@ -393,7 +425,7 @@ class ELogService {
 
         $httpClient = app(HttpClient::class);
 
-        $httpRes = $httpClient->getJSON($this->apiBaseUrl . "/history?no_receipt_doc=" . $noReceiptDoc, $payload, [
+        $httpRes = $httpClient->getJSON($this->apiBaseUrl . "/history?no_receipt_doc=" . $noReceiptDoc, [], [
             "Authorization" => "Bearer " . $accessToken
         ]);
         if (!$httpRes["status"]) {
