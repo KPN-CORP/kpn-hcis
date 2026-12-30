@@ -494,15 +494,21 @@ class MedicalController extends Controller
 
         $medicalBalances = HealthPlan::where("employee_id", $employee_id)
             // ->where('period', $currentYear)
+            ->orderBy("period", "desc")
             ->get();
         $balanceData = [];
         $formattedBalanceData = [];
+        $balancePeriodLatest = "";
         foreach ($medicalBalances as $balance) {
             // Assuming `medical_type` is a property of `HealthPlan`
             $balanceData[$balance->medical_type][$balance->period] =
                 $balance->balance;
             $formattedBalanceData[$balance->medical_type][$balance->period] =
                 number_format($balance->balance, 0, ',', '.');
+
+            if (empty($balancePeriodLatest)) {
+                $balancePeriodLatest = $balance->period;
+            }
         }
         // dd($balanceData);
 
@@ -515,7 +521,12 @@ class MedicalController extends Controller
             ->get();
 
         $medical_hospitals = MedicalHospital::where("is_active", 1)->pluck("hospital_name");
-        $balancePeriod = $balance->period;
+
+        $balancePeriod = $currentYear;
+
+        if (!empty($balancePeriodLatest)) {
+            $balancePeriod = $balancePeriodLatest;
+        }
 
         $parentLink = "Medical";
         $link = "Add Medical Coverage Usage";
